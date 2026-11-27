@@ -1,10 +1,7 @@
 {
-  "coloneqq": "\\mathrel{\\vcenter{:}}=",
-  "qty": [
-    "\\left( {#1} \\right)",
-    1
-  ],
-  "qed": "\\blacksquare",
+  "vcentcolon": "\\vcentercolon",
+  "coloneqq": "\\vcentcolon\\mathrel{\\mkern-1.2mu}=",
+  "qed": "\\quad\\blacksquare",
   "AA": "{\\mathbf{A}}",
   "CC": "{\\mathbf{C}}",
   "DD": "\\mathbb{D}",
@@ -23,6 +20,28 @@
   "UU": "\\mathbb{U}",
   "VV": "{\\mathbf{V}}",
   "ZZ": "{\\mathbf{Z}}",
+  "irrationals": "{\\mathbb{P}}",
+  "Prob": "{\\mathbb{P}}",
+  "halfplane": "{\\mathbb{H}}",
+  "quaternions": "{\\mathbb{H}}",
+  "halfspace": "{\\mathbb{H}}",
+  "hyperbolicspace": "{\\mathbb{H}}",
+  "quatprojective": "{\\mathbb{HP}}",
+  "circlegroup": "{\\mathbb{T}}",
+  "sphere": "{\\mathbb{S}}",
+  "sorgenfrey": "{\\mathbb{S}}",
+  "mobiusband": "{\\mathbb{M}}",
+  "Gm": "{\\GG_m}",
+  "Ga": "{\\GG_a}",
+  "octonions": "{\\mathbb{O}}",
+  "annulus": "{\\mathbb{A}}",
+  "adeles": "{\\mathbb{A}}",
+  "polys": "{\\mathbb{P}}",
+  "primes": "{\\mathbb{P}}",
+  "schur": "{\\mathbb{S}}",
+  "projtangent": "{\\mathbb{T}}",
+  "hypercohomology": "{\\mathbb{H}}",
+  "openball": "{\\mathbb{B}}",
   "GGr": "{\\mathbb{Gr}}",
   "OP": "{\\mathbb{OP}}",
   "SpSp": "{\\mathbb{S}}",
@@ -31,9 +50,9 @@
   "FFbar": "{\\bar\\FF}",
   "FFp": "{\\FF_p}",
   "FFpn": "{\\FF_{p^n}}",
-  "Fpbar": "\\bar{\\FF_p}",
+  "Fpbar": "\\overline{\\FF_p}",
   "fq": "{\\FF_{q}}",
-  "fqbar": "\\bar{\\FF_{q}}",
+  "fqbar": "\\overline{\\FF_{q}}",
   "fqr": "{\\FF_{q^r}}",
   "kG": "{kG}",
   "kk": "{\\mathbf{k}}",
@@ -210,10 +229,10 @@
   "semi": "{\\mathrm{semi}}",
   "semisimple": "{\\mathrm{ss}}",
   "semisimplification": "{\\mathrm{ss}}",
+  "semistable": "{\\mathrm{ss}}",
   "sing": "{\\mathrm{sing}}",
   "smol": "{\\mathrm{small}}",
   "snc": "{\\mathrm{snc}}",
-  "ss": "{\\mathrm{ss}}",
   "stable": "\\mathrm{st}",
   "std": "\\text{std}",
   "trop": "\\mathrm{trop}",
@@ -305,8 +324,9 @@
   "delbar": "{ \\bar{\\del}}",
   "depth": "\\operatorname{depth}",
   "Der": "{ \\operatorname{Der} }",
-  "det": "\\operatorname{det}",
   "diag": "\\operatorname{diag}",
+  "diagonal": "\\Delta",
+  "diagonalfunctor": "\\Delta",
   "diam": "{\\operatorname{diam}}",
   "Diff": "\\operatorname{Diff}",
   "Diffeo": "{\\operatorname{Diffeo}}",
@@ -316,7 +336,8 @@
   "Disk": "{\\operatorname{Disk}}",
   "Dist": "\\operatorname{Dist}",
   "dist": "\\operatorname{dist}",
-  "div": "\\operatorname{div}",
+  "divisibility": "\\operatorname{div}",
+  "divisorof": "\\operatorname{div}",
   "Div": "\\operatorname{Div}",
   "dlog": "\\operatorname{dLog}",
   "dom": "\\operatorname{dom}",
@@ -419,7 +440,6 @@
   "mHH": "{\\operatorname{HH}}",
   "minor": "{\\operatorname{minor}}",
   "minpoly": "{\\operatorname{minpoly}}",
-  "mod": "\\operatorname{mod}",
   "Mor": "\\operatorname{Mor}",
   "mproj": "\\operatorname{mProj}",
   "mspec": "\\operatorname{mSpec}",
@@ -514,6 +534,7 @@
   "SO": "{\\operatorname{SO}}",
   "soc": "\\operatorname{Soc}",
   "spanof": "\\operatorname{span}",
+  "Sp": "{\\operatorname{Sp}}",
   "Spc": "\\operatorname{Spc}",
   "Spec": "\\operatorname{Spec}",
   "Spf": "\\operatorname{Spf}",
@@ -527,7 +548,7 @@
   "submfds": "\\operatorname{SubMfds}",
   "SU": "{\\operatorname{SU}}",
   "Sum": "\\sum",
-  "orthogonalsum": "\\mathop{\\perp}\\displaylimits",
+  "orthogonalsum": "\\mathop{\\perp}",
   "supp": "\\operatorname{supp}",
   "Supp": "{\\operatorname{Supp}}",
   "Sw": "{\\mathrm{Sw}}",
@@ -537,7 +558,7 @@
   "Symalg": "\\sym",
   "Symb": "\\operatorname{Symb}",
   "Symbil": "\\operatorname{SymBil}",
-  "Symp": "{\\operatorname{Sp}}",
+  "Symp": "{\\operatorname{Symp}}",
   "Tatesymbol": "\\operatorname{TateSymb}",
   "Taut": "\\operatorname{Taut}",
   "TC": "{\\operatorname{TC}}",
@@ -582,7 +603,7 @@
   "zbar": "\\bar{z}",
   "ZHB": "\\operatorname{ZHB}",
   "Ag": "{\\mathcal{A}_g}",
-  "agbar": "\\bar{\\Ag}",
+  "agbar": "\\overline{\\Ag}",
   "Ahat": "\\hat{ \\operatorname{A}}_g",
   "B": "{\\mathbf{B}}",
   "bmgn": "{ \\bar{\\mathcal{M}}_{g, n} }",
@@ -623,7 +644,7 @@
   "mbar": "\\bar{\\mathcal{M}}",
   "Mg": "{\\mathcal{M}_g}",
   "mg": "{ \\mathcal{M}_{g} }",
-  "Mgbar": "\\bar{\\Mg}",
+  "Mgbar": "\\overline{\\Mg}",
   "Mgn": "{ \\mathcal{M}_{g, n} }",
   "Mell": "{ \\mathcal{M}_{\\mathrm{ell}} }",
   "mH": "{ \\mathsf{H} }",
@@ -679,6 +700,15 @@
   "divergence": "{ \\nabla\\cdot }",
   "divides": "\\mathrel{|}",
   "notdivides": "\\nmid",
+  "exactlydivides": "\\mathrel{\\Vert}",
+  "given": "\\mathrel{\\vert}",
+  "presentationbar": "\\mathrel{\\vert}",
+  "restrict": "\\vert",
+  "thetaseparator": "\\mathrel{\\vert}",
+  "diracbar": "\\vert",
+  "blockseparator": "\\vert",
+  "arrayrule": "\\vert",
+  "verticalequals": "\\Vert",
   "dV": "\\,dV",
   "dalpha": "\\,d\\alpha",
   "dA": "\\,dA",
@@ -730,7 +760,7 @@
   "normalizer": "{ N }",
   "notimplies": "\\centernot\\implies",
   "ofrom": "\\overset{\\circ}{\\leftarrow}",
-  "onto": "\\twoheadhthtarrow",
+  "onto": "\\twoheadrightarrow",
   "oto": "\\overset{\\circ}{\\rightarrow}",
   "padic": "p\\dash\\text{adic}",
   "plocal": "{ \\scriptsize {}_{ \\localize{p}  } }",
@@ -968,6 +998,7 @@
   "ubb": "^{\\rm BB}",
   "dto": "\\Rightarrow",
   "fign": "Fig.~\\ref{fig:discforms}",
+  "ditto": "",
   "hoV": "\\widehat{\\overline V}",
   "hoD": "\\widehat{\\overline D}",
   "ooT": "\\overline{\\overline T}",
@@ -1047,6 +1078,66 @@
   ],
   "cardinality": [
     "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "determinant": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "elementorder": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "subgroupindex": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "setmeasure": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "totalvariation": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "multiindexsize": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "lengthof": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "linearsystem": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "realization": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "gradeddegree": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "underlyingspace": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "operatorabs": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "divisorsupport": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "partitionmesh": [
+    "{\\left\\lvert {#1} \\right\\rvert}",
+    1
+  ],
+  "entrymatrix": [
+    "{\\left\\lVert {#1} \\right\\rVert}",
     1
   ],
   "disc": [
@@ -1255,7 +1346,7 @@
     2
   ],
   "complete": [
-    "{ {}_{ \\hat{#1} } }",
+    "{ {}_{ \\widehat{#1} } }",
     1
   ],
   "takecompletion": [
@@ -1503,14 +1594,6 @@
     "\\overline{#1}",
     1
   ],
-  "bar": [
-    "\\overline{#1}",
-    1
-  ],
-  "hat": [
-    "\\widehat{#1}",
-    1
-  ],
   "bundle": [
     "\\mathcal{#1}",
     1
@@ -1521,14 +1604,6 @@
   ],
   "vhat": [
     "\\widehat{ \\vector{#1} }",
-    1
-  ],
-  "diagonal": [
-    "\\Delta",
-    1
-  ],
-  "Diagonal": [
-    "\\Delta",
     1
   ],
   "correspond": [
@@ -1552,6 +1627,14 @@
     2
   ],
   "evalfrom": "\\Big|",
+  "evaluated": [
+    "{\\left. {#1} \\right\\rvert}",
+    1
+  ],
+  "restricted": [
+    "{\\left. {#1} \\right\\rvert}",
+    1
+  ],
   "restrictionof": [
     "{\\left.{{#1}} \\right|_{{#2}} }",
     2
@@ -1617,12 +1700,20 @@
     1
   ],
   "ZZlocal": [
-    "{ \\ZZ_{\\hat{#1}} }",
+    "{ \\ZZ_{\\widehat{#1}} }",
     1
   ],
   "rad": [
     "\\sqrt{#1}",
     1
+  ],
+  "rising": [
+    "\\qty{#1}^{ \\qty{#2} }",
+    2
+  ],
+  "falling": [
+    "\\qty{#1}_{ \\qty{#2} }",
+    2
   ],
   "elts": [
     "{ {#1}_1, {#1}_2, \\cdots, {#1}_{#2}}",
@@ -1801,7 +1892,20 @@
     2
   ],
   "rrrarrows": "\\mathrel{\\substack{\\textstyle\\rightarrow\\\\[-0.6ex]\n        \\textstyle\\rightarrow \\\\[-0.6ex]\n        \\textstyle\\rightarrow}}",
-  "righttriplearrows": "\\operatorname{{\\; \\tikz{ \\foreach \\y in {0, 0.1, 0.2} { \\draw [-stealth] (0, \\y) -- +(0.5, 0);}} \\; }}",
+  "righttriplearrows": "\\mathrel{\\substack{\\rightarrow\\\\[-1ex]\\rightarrow\\\\[-1ex]\\rightarrow}}",
+  "contradiction": "\\mathord{\\lightning}",
+  "multichoose": [
+    "{\\left(\\kern-.3em\\left(\\genfrac{}{}{0pt}{}{#1}{#2}\\right)\\kern-.3em\\right)}",
+    2
+  ],
+  "qty": [
+    "\\left( #1 \\right)",
+    1
+  ],
+  "intvl": [
+    "\\left[ #1 \\right]",
+    1
+  ],
   "bdlattice": [
     "\\overline{#1}_{ #2  }",
     2
@@ -1872,10 +1976,6 @@
   ],
   "modulistack": [
     "\\mathcal{#1}",
-    1
-  ],
-  "RN": [
-    "\\textup{\\uppercase\\expandafter{\\romannumeral#1}}",
     1
   ],
   "torcptf": [
@@ -2032,7 +2132,6 @@
   "SH": "{\\mathsf{SH}}",
   "Spaces": "{\\mathsf{Spaces}}",
   "Spectra": "{\\mathsf{Sp}}",
-  "Sp": "{\\mathsf{Sp}}",
   "Top": "{\\mathsf{Top}}",
   "Bord": "{\\mathsf{Bord}}",
   "TQFT": "{\\mathsf{TQFT}}",

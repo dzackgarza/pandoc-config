@@ -1,10 +1,3 @@
-% Tier 1: Simple MathJax-Compatible Shortcuts
-% No arguments, only \mathbb, \mathcal, \mathsf, \mathrm, \mathfrak
-% Works in: LaTeX, Pandoc, Obsidian MathJax
-%
-% Migrated from macros/latexmacs.tex on 2025-01-09
-
-% ===== Alphabetical Blackboard Bold =====
 \renewcommand{\AA}{{\mathbf{A}}}
 \newcommand{\CC}{{\mathbf{C}}}
 \newcommand{\DD}{\mathbb{D}}
@@ -24,22 +17,41 @@
 \newcommand{\VV}{{\mathbf{V}}}
 \newcommand{\ZZ}{{\mathbf{Z}}}
 
-% ===== Category Theory & Common Sets =====
+\newcommand{\irrationals}{{\mathbb{P}}}
+\newcommand{\Prob}{{\mathbb{P}}}
+\newcommand{\halfplane}{{\mathbb{H}}}
+\newcommand{\quaternions}{{\mathbb{H}}}
+\newcommand{\halfspace}{{\mathbb{H}}}
+\newcommand{\hyperbolicspace}{{\mathbb{H}}}
+\newcommand{\quatprojective}{{\mathbb{HP}}}
+\newcommand{\circlegroup}{{\mathbb{T}}}
+\newcommand{\sphere}{{\mathbb{S}}}
+\newcommand{\sorgenfrey}{{\mathbb{S}}}
+\newcommand{\mobiusband}{{\mathbb{M}}}
+\newcommand{\Gm}{{\GG_m}}
+\newcommand{\Ga}{{\GG_a}}
+\newcommand{\octonions}{{\mathbb{O}}}
+\newcommand{\annulus}{{\mathbb{A}}}
+\newcommand{\adeles}{{\mathbb{A}}}
+\newcommand{\polys}{{\mathbb{P}}}
+\newcommand{\primes}{{\mathbb{P}}}
+\newcommand{\schur}{{\mathbb{S}}}
+\newcommand{\projtangent}{{\mathbb{T}}}
+\newcommand{\hypercohomology}{{\mathbb{H}}}
+\newcommand{\openball}{{\mathbb{B}}}
 
-% ===== Blackboard Bold Variants =====
 \newcommand{\GGr}{ {\mathbb{Gr}}}
 \newcommand{\OP}{{\mathbb{OP}}}
 \newcommand{\SpSp}{{\mathbb{S}}}
 
-% ===== Specific Field Extensions =====
 \newcommand{\CCpadic}{{ \CC_p }}
 \newcommand{\CCstar}{\units{\CC}}
 \newcommand{\FFbar}{{\bar\FF}}
 \newcommand{\FFp}{{\FF_p}}
 \newcommand{\FFpn}{{\FF_{p^n}}}
-\newcommand{\Fpbar}{\bar{\FF_p}}
+\newcommand{\Fpbar}{\overline{\FF_p}}
 \newcommand{\fq}{{\FF_{q}}}
-\newcommand{\fqbar}{\bar{\FF_{q}}}
+\newcommand{\fqbar}{\overline{\FF_{q}}}
 \newcommand{\fqr}{{\FF_{q^r}}}
 \newcommand{\kG}{{kG}}
 \newcommand{\kk}{{\mathbf{k}}}
@@ -62,7 +74,6 @@
 \newcommand{\znz}{\ZZ/n\ZZ}
 \newcommand{\zpz}{\ZZ/p\ZZ}
 
-% ===== Calligraphic Letters =====
 \newcommand{\Banach}{\mathcal{B}}
 \newcommand{\Hsh}{{ \mathcal{H} }}
 \newcommand{\mca}{{\mathcal{A}}}
@@ -95,7 +106,6 @@
 \newcommand{\OO}{{\mathcal{O}}}
 \newcommand{\Path}{\mathcal{P}}
 
-% ===== Fraktur Letters =====
 \newcommand{\liea}{{\mathfrak{a}}}
 \newcommand{\lieb}{{\mathfrak{b}}}
 \newcommand{\lied}{{\mathfrak{d}}}
@@ -141,12 +151,10 @@
 \newcommand{\mfX}{{\mathfrak{X}}}
 \newcommand{\mm}{{\mathfrak{m}}}
 
-% ===== Math Sans-Serif =====
 \newcommand{\bigo}{{ \mathsf{O}}}
 \newcommand{\Gal}{{ \mathsf{Gal}}}
 \newcommand{\Herm}{{\mathsf{Herm}}}
 
-% ===== Math Roman Abbreviations =====
 \newcommand{\AMGM}{{\mathrm{AMGM}}}
 \newcommand{\CM}{{\mathrm{CM}}}
 \newcommand{\CR}{{\mathrm{CR}}}
@@ -191,7 +199,6 @@
 \newcommand{\WI}{\mathrm{WI}}
 \newcommand{\Zar}{{\mathrm{Zar}}}
 
-% ===== Math Roman Lowercase =====
 \newcommand{\alev}{{\,\mathrm{a.e.}}}
 \newcommand{\amp}{{\mathrm{amp}}}
 \newcommand{\an}{{\mathrm{an}}}
@@ -226,10 +233,10 @@
 \newcommand{\semi}{{\mathrm{semi}}}
 \newcommand{\semisimple}{{\mathrm{ss}}}
 \newcommand{\semisimplification}{{\mathrm{ss}}}
+\newcommand{\semistable}{{\mathrm{ss}}}
 \newcommand{\sing}{{\mathrm{sing}}}
 \newcommand{\smol}{{\mathrm{small}}}
 \newcommand{\snc}{{\mathrm{snc}}}
-\renewcommand{\ss}{{\mathrm{ss}}}
 \newcommand{\stable}{\mathrm{st}}
 \newcommand{\std}{\text{std}}
 \newcommand{\trop}{\mathrm{trop}}
@@ -237,12 +244,11 @@
 \newcommand{\vamp}{{\mathrm{v.amp}}}
 \newcommand{\zar}{{\mathrm{zar}}}
 
-% ===== Operators without arguments =====
 \newcommand{\ab}{{\operatorname{ab}}}
 \newcommand{\ad}{ { \operatorname{ad}}}
 \newcommand{\Ad}{{ \operatorname{Ad} }}
 \newcommand{\adjoint}{\dagger}
-\renewcommand{\ae}{{ \text{a.e.} }}  % Override LaTeX built-in æ ligature
+\renewcommand{\ae}{{ \text{a.e.} }}
 \newcommand{\afp}{A_{/\FF_p}}
 \newcommand{\AG}{\operatorname{AG}}
 \newcommand{\AGL}{\operatorname{AGL}}
@@ -267,7 +273,6 @@
 \newcommand{\Bil}{\operatorname{Bil}}
 \newcommand{\Bl}{\operatorname{Bl}}
 \newcommand{\BM}{{\operatorname{BM}}}
-% \bP moved to blackboard bold family below; was \operatorname{bP} (surgery theory, unused)
 \newcommand{\Brauer}{\mathrm{Br}}
 \newcommand{\Bs}{\operatorname{Bs}}
 \newcommand{\by}{\times}
@@ -308,7 +313,6 @@
 \newcommand{\covol}{\operatorname{coVol}}
 \newcommand{\Cox}{{ \operatorname{Cox} }}
 \newcommand{\CP}{{\mathbf{CP}}}
-% \cpt: moved to tier2 as 1-arg compactification wrapper \overline{#1}
 \newcommand{\Crit}{\operatorname{Crit}}
 \newcommand{\crit}{\operatorname{crit}}
 \newcommand{\cross}{\times}
@@ -325,8 +329,9 @@
 \newcommand{\delbar}{{ \bar{\del}}}
 \newcommand{\depth}{\operatorname{depth}}
 \newcommand{\Der}{{ \operatorname{Der} }}
-\renewcommand{\det}{\operatorname{det}}
 \newcommand{\diag}{\operatorname{diag}}
+\newcommand{\diagonal}{\Delta}
+\newcommand{\diagonalfunctor}{\Delta}
 \newcommand{\diam}{{\operatorname{diam}}}
 \newcommand{\Diff}{\operatorname{Diff}}
 \newcommand{\Diffeo}{{\operatorname{Diffeo}}}
@@ -336,7 +341,8 @@
 \newcommand{\Disk}{{\operatorname{Disk}}}
 \newcommand{\Dist}{\operatorname{Dist}}
 \newcommand{\dist}{\operatorname{dist}}
-\renewcommand{\div}{\operatorname{div}}
+\newcommand{\divisibility}{\operatorname{div}}
+\newcommand{\divisorof}{\operatorname{div}}
 \newcommand{\Div}{\operatorname{Div}}
 \newcommand{\dlog}{\operatorname{dLog}}
 \newcommand{\dom}{\operatorname{dom}}
@@ -440,7 +446,6 @@
 \newcommand{\mHH}{{\operatorname{HH}}}
 \newcommand{\minor}{{\operatorname{minor}}}
 \newcommand{\minpoly}{{\operatorname{minpoly}}}
-\renewcommand{\mod}{\operatorname{mod}}
 \newcommand{\Mor}{\operatorname{Mor}}
 \newcommand{\mproj}{\operatorname{mProj}}
 \newcommand{\mspec}{\operatorname{mSpec}}
@@ -535,6 +540,7 @@
 \newcommand{\SO}{{\operatorname{SO}}}
 \newcommand{\soc}{\operatorname{Soc}}
 \newcommand{\spanof}{\operatorname{span}}
+\newcommand{\Sp}{{\operatorname{Sp}}}
 \newcommand{\Spc}{\operatorname{Spc}}
 \newcommand{\Spec}{\operatorname{Spec}}
 \newcommand{\Spf}{\operatorname{Spf}}
@@ -548,7 +554,7 @@
 \newcommand{\submfds}{\operatorname{SubMfds}}
 \newcommand{\SU}{{\operatorname{SU}}}
 \newcommand{\Sum}{ \sum }
-\newcommand{\orthogonalsum}{\mathop{\perp}\displaylimits}
+\newcommand{\orthogonalsum}{\mathop{\perp}}
 \newcommand{\supp}{\operatorname{supp}}
 \newcommand{\Supp}{{\operatorname{Supp}}}
 \newcommand{\Sw}{{\mathrm{Sw}}}
@@ -558,7 +564,7 @@
 \newcommand{\Symalg}{\sym}
 \newcommand{\Symb}{\operatorname{Symb}}
 \newcommand{\Symbil}{\operatorname{SymBil}}
-\newcommand{\Symp}{{\operatorname{Sp}}}
+\newcommand{\Symp}{{\operatorname{Symp}}}
 \newcommand{\Tatesymbol}{\operatorname{TateSymb}}
 \newcommand{\Taut}{\operatorname{Taut}}
 \newcommand{\TC}{{\operatorname{TC}}}
@@ -603,9 +609,8 @@
 \newcommand{\zbar}{\bar{z}}
 \newcommand{\ZHB}{\operatorname{ZHB}}
 
-% ===== Specific Complex Numbers and Symbols =====
 \newcommand{\Ag}{{\mathcal{A}_g}}
-\newcommand{\agbar}{\bar{\Ag}}
+\newcommand{\agbar}{\overline{\Ag}}
 \newcommand{\Ahat}{\hat{ \operatorname{A}}_g }
 \newcommand{\B}{{\mathbf{B}}}
 \newcommand{\bmgn}{{ \bar{\mathcal{M}}_{g, n} }}
@@ -646,7 +651,7 @@
 \newcommand{\mbar}{\bar{\mathcal{M}}}
 \newcommand{\Mg}{{\mathcal{M}_g}}
 \newcommand{\mg}{{ \mathcal{M}_{g} }}
-\newcommand{\Mgbar}{\bar{\Mg}}
+\newcommand{\Mgbar}{\overline{\Mg}}
 \newcommand{\Mgn}{{ \mathcal{M}_{g, n} }}
 \newcommand{\Mell}{{ \mathcal{M}_{\mathrm{ell}} }}
 \newcommand{\mH}{{ \mathsf{H} }}
@@ -685,7 +690,6 @@
 \newcommand{\ZHS}{\ZZ\operatorname{HS}}
 \newcommand{\ZVHS}{{ \ZZ\mathrm{VHS} }}
 
-% ===== Symbols and Relations =====
 \newcommand{\abuts}{\Rightarrow}
 \newcommand{\actson}{\curvearrowright}
 \newcommand{\actsonl}{\curvearrowleft}
@@ -704,6 +708,15 @@
 \newcommand{\divergence}{{ \nabla\cdot }}
 \newcommand{\divides}{ \mathrel{|} }
 \newcommand{\notdivides}{\nmid}
+\newcommand{\exactlydivides}{\mathrel{\Vert}}
+\newcommand{\given}{\mathrel{\vert}}
+\newcommand{\presentationbar}{\mathrel{\vert}}
+\newcommand{\restrict}{\vert}
+\newcommand{\thetaseparator}{\mathrel{\vert}}
+\newcommand{\diracbar}{\vert}
+\newcommand{\blockseparator}{\vert}
+\newcommand{\arrayrule}{\vert}
+\newcommand{\verticalequals}{\Vert}
 \newcommand{\dV}{\,dV}
 \newcommand{\dalpha}{\,d\alpha}
 \newcommand{\dA}{\,dA}
@@ -755,7 +768,7 @@
 \newcommand{\normalizer}{{ N }}
 \newcommand{\notimplies}{\centernot\implies}
 \newcommand{\ofrom}{\overset{\circ}{\leftarrow}}
-\newcommand{\onto}{\twoheadhthtarrow}
+\newcommand{\onto}{\twoheadrightarrow}
 \newcommand{\oto}{\overset{\circ}{\rightarrow}}
 \newcommand{\padic}{p\dash\text{adic}}
 \newcommand{\plocal}{{ \scriptsize {}_{ \localize{p}  } }}
@@ -778,10 +791,6 @@
 \newcommand{\wedgeprod}{\vee}
 \newcommand{\wreath}{\wr}
 
-% ===== Uppercase Shorthand Families (from AE_Style/Coble.sty) =====
-% These were dropped during the dzg-unified centralization refactor.
-
-% --- Blackboard bold \bX = \mathbb{X} (A-Z) ---
 \newcommand{\bA}{{\mathbb{A}}}
 \newcommand{\bB}{{\mathbb{B}}}
 \newcommand{\bC}{{\mathbb{C}}}
@@ -809,7 +818,6 @@
 \newcommand{\bY}{{\mathbb{Y}}}
 \newcommand{\bZ}{{\mathbb{Z}}}
 
-% --- Fraktur \mfX = \mathfrak{X} (A-Z) ---
 \newcommand{\mfA}{{\mathfrak{A}}}
 \newcommand{\mfB}{{\mathfrak{B}}}
 \newcommand{\mfD}{{\mathfrak{D}}}
@@ -833,7 +841,6 @@
 \newcommand{\mfY}{{\mathfrak{Y}}}
 \newcommand{\mfZ}{{\mathfrak{Z}}}
 
-% --- Widehat \hX = \widehat{X} (A-Z) ---
 \newcommand{\hA}{{\widehat{A}}}
 \newcommand{\hB}{{\widehat{B}}}
 \newcommand{\hC}{{\widehat{C}}}
@@ -861,7 +868,6 @@
 \newcommand{\hY}{{\widehat{Y}}}
 \newcommand{\hZ}{{\widehat{Z}}}
 
-% --- Widetilde \wA = \widetilde{X} (A-Z) ---
 \newcommand{\wA}{{\widetilde{A}}}
 \newcommand{\wB}{{\widetilde{B}}}
 \newcommand{\wC}{{\widetilde{C}}}
@@ -889,7 +895,6 @@
 \newcommand{\wY}{{\widetilde{Y}}}
 \newcommand{\wZ}{{\widetilde{Z}}}
 
-% --- Overline \oX = \overline{X} (A-Z) ---
 \newcommand{\oA}{{\overline{A}}}
 \newcommand{\oB}{{\overline{B}}}
 \newcommand{\oC}{{\overline{C}}}
@@ -917,7 +922,6 @@
 \newcommand{\oY}{{\overline{Y}}}
 \newcommand{\oZ}{{\overline{Z}}}
 
-% --- Underline \uX = \underline{X} (A-Z) ---
 \newcommand{\uA}{{\underline{A}}}
 \newcommand{\uB}{{\underline{B}}}
 \newcommand{\uC}{{\underline{C}}}
@@ -945,7 +949,6 @@
 \newcommand{\uY}{{\underline{Y}}}
 \newcommand{\uZ}{{\underline{Z}}}
 
-% --- Coble/Ga_Style project-specific abbreviations ---
 \newcommand{\Co}{{\mathrm{Co}}}
 \newcommand{\Nik}{{\mathrm{Nik}}}
 \newcommand{\Nod}{{\mathrm{Nod}}}
@@ -961,7 +964,6 @@
 \newcommand{\utor}{^{\mathrm{tor}}}
 \newcommand{\dnor}{_{\mathrm{nor}}}
 
-% --- Dissertation-specific moduli, lattice, and involution macros ---
 \newcommand{\fco}{F_{\Co}}
 \newcommand{\fell}{F_{ \mathrm{ell} } }
 \newcommand{\fen}{F_{\En}}
@@ -993,12 +995,6 @@
 \newcommand{\ADEBC}{\mathrm{ADE}+\mathrm{BC}}
 \newcommand{\tADE}{\widetilde{ \ADE } }
 
-
-% ================================================================================
-% Migrated from legacy AE_Style.sty on 2026-06-16 (Approved Restoration)
-% ================================================================================
-
-% ----- Standard Math Operators -----
 \newcommand{\Bir}{\operatorname{Bir}}
 \newcommand{\Conv}{\operatorname{Conv}}
 \newcommand{\Exc}{\operatorname{Exc}}
@@ -1008,10 +1004,8 @@
 \newcommand{\Specm}{\operatorname{Specm}}
 \newcommand{\Ver}{\operatorname{Ver}}
 
-% ----- Arrows and Relations -----
 \newcommand{\isoto}{\xrightarrow{\sim}}
 
-% ----- Miscellaneous Math Symbols -----
 \newcommand{\wh}{\widehat}
 \newcommand{\la}{\langle}
 \newcommand{\ra}{\rangle}
@@ -1023,7 +1017,6 @@
 \newcommand{\ubb}{^{\rm BB}}
 \newcommand{\dto}{\Rightarrow}
 
-% ----- Project-Specific Abbreviations / Notations -----
 \newcommand{\fign}{Fig.~\ref{fig:discforms}}
 \newcommand{\ditto}{}
 \newcommand{\hoV}{\widehat{\overline V}}
@@ -1068,7 +1061,6 @@
 \newcommand{\evn}{\text{even }n}
 \newcommand{\odn}{\text{odd }n}
 
-% ===== Dissertation & Moduli Additions =====
 \DeclareMathOperator{\BB}{BB}
 \DeclareMathOperator{\ConvOp}{Conv}
 \DeclareMathOperator{\perfOp}{perf}

@@ -68,7 +68,10 @@
   "Convv": "Conv",
   "da": "definedas",
   "diff": "Diff",
-  "di": "div",
+  "di": [
+    "divisorof",
+    "divisibility"
+  ],
   "End": "Endo",
   "ext": "Ext",
   "gen": "genus",
@@ -160,5 +163,6 @@
   "unitsof": "units",
   "cocomplex": "chaincomplex",
   "incfiltration": "ascendingfiltration",
-  "decfiltration": "descendingfiltration"
+  "decfiltration": "descendingfiltration",
+  "ceil": "ceiling"
 }

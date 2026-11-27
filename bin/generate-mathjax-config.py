@@ -1,18 +1,17 @@
-#!/usr/bin/env -S uv run --script
-# /// script
-# requires-python = ">=3.12"
-# dependencies = []
-# ///
+#!/usr/bin/env -S uv run
 """
 Generate MathJax 3 macro configuration (JS/TS) from compatible LaTeX macro files.
 
-Reads the canonical MathJax-compatible macro sources, parses \\newcommand /
-\\def / \\DeclareMathOperator / \\DeclarePairedDelimiter definitions, and
+Reads the canonical MathJax-compatible macro sources, parses the \\newcommand /
+\\renewcommand / \\providecommand / \\DeclareMathOperator and parameterless \\def
+definitions with the LaTeX parser of pylatexenc, and
 outputs:
 
   - A JavaScript ESM module exporting a { macros } object
   - A TypeScript module exporting the same with type annotations
   - A JSON file for direct embedding in HTML
+  - The \\newcommand lines as the first input of a Pandoc Markdown reader
+    (math-macros.md), for each writer without a template that loads them
 
 MathJax 3 tex.macros format:
   - Zero-arg macros:  "MacroName": "replacement"
@@ -26,229 +25,274 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
+from pylatexenc.latexwalker import (
+    LatexCharsNode,
+    LatexCommentNode,
+    LatexEnvironmentNode,
+    LatexGroupNode,
+    LatexMacroNode,
+    LatexNode,
+    LatexWalker,
+    get_default_latex_context_db,
+)
+from pylatexenc.macrospec import LatexContextDb, MacroSpec
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MACRO_DIR = REPO_ROOT / "styles" / "macros"
-# Single source of truth for *which* macro files feed MathJax. Source filenames
-# are NOT hard-coded here — they are declared in the manifest, shared verbatim
-# with the SSG's bundled extractor so both consumers stay in lock-step.
+
 MACRO_MANIFEST = MACRO_DIR / "mathjax-sources.txt"
 OUT_DIR = REPO_ROOT / "templates" / "css"
-PREVIEW_TEMPLATE = REPO_ROOT / "templates" / "pandoc_preview_template.html"
+
+MATHJAX_CONFIG_PARTIAL = REPO_ROOT / "templates" / "mathjax-config.html"
+REVEALJS_TEMPLATE = REPO_ROOT / "templates" / "pandoc_revealjs_template.html"
 
 
 class MacroDef(NamedTuple):
     name: str
     arg_count: int
     body: str
+    default: str | None = None
+
+
+class ProjectionError(Exception):
+    pass
 
 
 MATHJAX_SHIMS = (
-    MacroDef("coloneqq", 0, r"\mathrel{\vcenter{:}}="),
-    MacroDef("qty", 1, r"\left( {#1} \right)"),
-    MacroDef("qed", 0, r"\blacksquare"),
+    MacroDef("vcentcolon", 0, r"\vcentercolon"),
+    MacroDef("coloneqq", 0, r"\vcentcolon\mathrel{\mkern-1.2mu}="),
+    MacroDef("qed", 0, r"\quad\blacksquare"),
 )
 
-
-# Pattern to locate the start of any macro definition command
-DEF_CMD_RE = re.compile(
-    r"""
-    \\
-    (?:newcommand|renewcommand|providecommand
-      |DeclareMathOperator|DeclarePairedDelimiter
-      |def
-    )\*?
-    """,
-    re.VERBOSE | re.DOTALL,
+_NEWCOMMANDS = ("newcommand", "renewcommand", "providecommand")
+_DEFINITION_MACROS = (
+    *_NEWCOMMANDS,
+    "DeclareMathOperator",
+    "DeclarePairedDelimiter",
+    "def",
+    "let",
 )
-
-# Lines that are pure comments or empty
-_COMMENT_OR_EMPTY = re.compile(r"^\s*(%.*|\s*)$")
-
-# Lines to exclude entirely (preamble boilerplate)
-_EXCLUDE_STARTSWITH = (
-    "\\NeedsTeXFormat",
-    "\\ProvidesPackage",
-    "\\usepackage",
-    "\\makeatletter",
-    "\\makeatother",
-    "\\endinput",
+_UNPROJECTED_DEFINITIONS = (
+    "gdef",
+    "edef",
+    "xdef",
+    "DeclareRobustCommand",
+    "DeclarePairedDelimiterX",
+    "DeclarePairedDelimiterXPP",
+    "NewDocumentCommand",
+    "RenewDocumentCommand",
+    "ProvideDocumentCommand",
+    "DeclareDocumentCommand",
+    "DeclareMathSymbol",
+    "mathchardef",
+    "chardef",
 )
-
-# Lines to exclude entirely (not macros, or problematic for MathJax)
-EXCLUDE_LINES_STARTSWITH = (
-    "\\NeedsTeXFormat",
-    "\\ProvidesPackage",
-    "\\usepackage",
-    "\\makeatletter",
-    "\\makeatother",
-    "\\endinput",
-    "\\input{",
-)
-
-# Lines that are pure comments or empty
-COMMENT_OR_EMPTY = re.compile(r"^\s*(%.*|\s*)$")
-
-# \DeclareMathOperator{{\mathbb{L} }} -> this produces an arg-count issue;
-# DeclareMathOperator always wraps in \operatorname{}
-DECLARE_MATH_OP_RE = re.compile(
-    r"\\DeclareMathOperator\*?\s*\{\s*\\([a-zA-Z@]+)\s*\}\s*\{(.*)\}",
-    re.DOTALL,
-)
+_PARAMETER_TEXT_RE = re.compile(r"(?:#[1-9])*")
+_AT_LETTER = "ǝ"
+_AT_LETTER_REGION_RE = re.compile(r"\\makeatletter(.*?)(?=\\makeatother|\Z)", re.S)
 
 
-def _strip_comments_and_boilerplate(content: str) -> str:
-    """Remove comment-only lines and preamble boilerplate."""
-    lines: list[str] = []
-    for line in content.splitlines():
-        stripped = line.strip()
-        if _COMMENT_OR_EMPTY.match(stripped):
-            continue
-        if stripped.startswith(_EXCLUDE_STARTSWITH):
-            continue
-        lines.append(line)
-    return "\n".join(lines)
-
-
-def _merge_continuations(raw: str) -> str:
-    """Merge lines that end with a trailing % (continuation marker)."""
-    lines = raw.splitlines()
-    merged: list[str] = []
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        if line.rstrip().endswith("%") and i + 1 < len(lines):
-            line = line.rstrip()[:-1]  # strip trailing %
-            i += 1
-            line += " " + lines[i].lstrip()
-        merged.append(line)
-        i += 1
-    return "\n".join(merged)
-
-
-def _skip_ws(raw: str, pos: int) -> int:
-    """Skip whitespace, return new position."""
-    while pos < len(raw) and raw[pos] in " \t\n\r":
-        pos += 1
-    return pos
-
-
-def _extract_balanced_group(raw: str, pos: int) -> tuple[str, int]:
-    """Extract balanced-brace group starting at raw[pos].  raw[pos] must be '{'.
-    Returns (inner_content, position_after_closing_brace).
-    """
-    assert pos < len(raw) and raw[pos] == "{", (
-        f"expected '{{' at pos {pos}, got {raw[pos : pos + 10]!r}"
+def _latex_context() -> LatexContextDb:
+    context = get_default_latex_context_db()
+    context.add_context_category(
+        "macro-definitions",
+        prepend=True,
+        macros=[
+            MacroSpec("def", "{"),
+            MacroSpec("let", "{{"),
+            MacroSpec("DeclarePairedDelimiter", "{{{"),
+            *(MacroSpec(name, "{") for name in _UNPROJECTED_DEFINITIONS),
+        ],
     )
-    depth = 0
-    start = pos
-    while pos < len(raw):
-        ch = raw[pos]
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return raw[start + 1 : pos], pos + 1
-        elif ch == "\\":
-            pos += 1  # skip next char (escaped brace)
-        pos += 1
-    return raw[start + 1 : pos], pos
+    return context
 
 
-def _extract_name(raw: str, pos: int) -> tuple[str, int]:
-    """Extract macro name from raw[pos:].  Returns (name, new_position)."""
-    pos = _skip_ws(raw, pos)
-    if pos >= len(raw):
-        return "", pos
-    if raw[pos] == "{" and pos + 1 < len(raw) and raw[pos + 1] == "\\":
-        # {\name} form
-        inner, after = _extract_balanced_group(raw, pos)
-        assert inner.startswith("\\"), f"expected \\ name in braces, got {inner!r}"
-        return inner[1:], after
-    if raw[pos] == "\\":
-        # \name form
-        end = pos + 1
-        while end < len(raw) and raw[end].isalpha():
-            end += 1
-        return raw[pos + 1 : end], end
-    return "", pos
+_LATEX_CONTEXT = _latex_context()
 
 
-def _extract_opt_arg_count(raw: str, pos: int) -> tuple[int, int]:
-    """Extract optional [N] arg count. Returns (N, new_position)."""
-    pos = _skip_ws(raw, pos)
-    if pos < len(raw) and raw[pos] == "[":
-        close = raw.find("]", pos)
-        if close != -1:
-            try:
-                n = int(raw[pos + 1 : close])
-                return n, close + 1
-            except ValueError:
-                pass
-    return 0, pos
+def _without_comments(nodes: list[LatexNode]) -> str:
+    return "".join(
+        node.latex_verbatim()
+        for node in nodes
+        if not isinstance(node, LatexCommentNode)
+    )
 
 
-def _extract_body(raw: str, pos: int) -> tuple[str, int]:
-    """Extract body from raw[pos:]. raw[pos] must start with '{'.
-    Returns (body_text, position_after_closing_brace)."""
-    pos = _skip_ws(raw, pos)
-    if pos >= len(raw) or raw[pos] != "{":
-        return "", pos
-    return _extract_balanced_group(raw, pos)
+def _defined_name(argument: LatexNode | None) -> str:
+    if isinstance(argument, LatexMacroNode):
+        return argument.macroname
+    if isinstance(argument, LatexGroupNode):
+        inner = [
+            node for node in argument.nodelist if not isinstance(node, LatexCommentNode)
+        ]
+        if inner and isinstance(inner[0], LatexMacroNode):
+            return inner[0].macroname
+    return ""
 
 
-def parse_macros(content: str) -> list[MacroDef]:
-    """Parse all \\newcommand, \\def, \\DeclareMathOperator definitions."""
-    text = _strip_comments_and_boilerplate(content)
-    text = _merge_continuations(text)
+def _group_text(argument: LatexNode | None) -> str | None:
+    if argument is None:
+        return None
+    if isinstance(argument, LatexGroupNode) and argument.delimiters == ("{", "}"):
+        return _without_comments(argument.nodelist).strip()
+    if isinstance(argument, LatexGroupNode):
+        return None
+    return argument.latex_verbatim().strip()
 
+
+def _arg_count(argument: LatexNode | None) -> int:
+    if not isinstance(argument, LatexGroupNode):
+        return 0
+    text = _without_comments(argument.nodelist).strip()
+    return int(text) if text.isdecimal() else 0
+
+
+def _optional_text(argument: LatexNode | None) -> str | None:
+    if not isinstance(argument, LatexGroupNode):
+        return None
+    return _without_comments(argument.nodelist)
+
+
+class _Source(NamedTuple):
+    name: str
+    walker: LatexWalker
+
+    def refuse(self, node: LatexNode, defined: str, cause: str) -> ProjectionError:
+        line, _column = self.walker.pos_to_lineno_colno(node.pos)
+        named = defined.replace(_AT_LETTER, "@")
+        return ProjectionError(f"{self.name}:{line}: \\{named}: {cause}")
+
+
+def _parameter_count(text: str) -> int | None:
+    if not _PARAMETER_TEXT_RE.fullmatch(text):
+        return None
+    numbers = [int(digit) for digit in text[1::2]]
+    return len(numbers) if numbers == list(range(1, len(numbers) + 1)) else None
+
+
+def _def_definition(
+    source: _Source, node: LatexMacroNode, siblings: list[LatexNode | None], start: int
+) -> tuple[MacroDef, int]:
+    name = _defined_name(node.nodeargd.argnlist[0])
+    index = start
+    parameter_text = ""
+    while index < len(siblings) and not isinstance(siblings[index], LatexGroupNode):
+        sibling = siblings[index]
+        if not isinstance(sibling, (LatexCharsNode, LatexCommentNode)):
+            raise source.refuse(node, name, "its parameter text is not #1#2...")
+        if isinstance(sibling, LatexCharsNode):
+            parameter_text += sibling.chars
+        index += 1
+    arg_count = _parameter_count(parameter_text.strip())
+    if index == len(siblings) or arg_count is None:
+        raise source.refuse(
+            node,
+            name,
+            f"a delimited parameter text {parameter_text.strip()!r} has no MathJax form",
+        )
+    body = _group_text(siblings[index])
+    if body is None:
+        raise source.refuse(node, name, "the body is not a group")
+    return MacroDef(name=name, arg_count=arg_count, body=body), index + 1
+
+
+def _definition(source: _Source, node: LatexMacroNode) -> MacroDef | None:
+    arguments = node.nodeargd.argnlist
+    if node.macroname in _UNPROJECTED_DEFINITIONS:
+        raise source.refuse(
+            node,
+            _defined_name(arguments[0]),
+            f"\\{node.macroname} has no MathJax projection",
+        )
+    if node.macroname == "let":
+        name_arg, target_arg = arguments
+        name = _defined_name(name_arg)
+        if isinstance(target_arg, LatexMacroNode) and target_arg.macroname == "relax":
+            return None
+        raise source.refuse(
+            node, name, "a \\let copy of another macro has no MathJax projection"
+        )
+    if node.macroname == "DeclarePairedDelimiter":
+        raise source.refuse(
+            node,
+            _defined_name(arguments[0]),
+            "a paired delimiter has fixed size without a star, and each delimiter "
+            "grows with its content: define it with \\left and \\right",
+        )
+    if node.macroname in _NEWCOMMANDS:
+        _star, name_arg, count_arg, default_arg, body_arg = arguments
+        definition = MacroDef(
+            name=_defined_name(name_arg),
+            arg_count=_arg_count(count_arg),
+            body=_group_text(body_arg),
+            default=_optional_text(default_arg),
+        )
+    else:
+        star_arg, name_arg, body_arg = arguments
+        operator = "operatorname*" if star_arg is not None else "operatorname"
+        body = _group_text(body_arg)
+        definition = MacroDef(
+            name=_defined_name(name_arg),
+            arg_count=0,
+            body=None if body is None else f"\\{operator}{{{body}}}",
+        )
+    if not definition.name or definition.body is None:
+        raise source.refuse(
+            node,
+            definition.name or node.macroname,
+            "the definition has no name or no body",
+        )
+    return definition
+
+
+def _definitions_in(source: _Source, nodes: list[LatexNode | None]) -> list[MacroDef]:
     macros: list[MacroDef] = []
-    pos = 0
-
-    while True:
-        m = DEF_CMD_RE.search(text, pos)
-        if not m:
-            break
-
-        cmd = m.group(0).lstrip("\\").rstrip("*")
-        pos = m.end()
-        pos = _skip_ws(text, pos)
-
-        # --- DeclarePairedDelimiter: skip it (not directly usable in MathJax) ---
-        if "DeclarePairedDelimiter" in cmd:
-            # Consume name, left, right groups and skip
-            name, pos = _extract_name(text, pos)
-            _body, pos = _extract_body(text, pos)
-            _body, pos = _extract_body(text, pos)
-            continue
-
-        # --- Extract macro name ---
-        name, pos = _extract_name(text, pos)
-        if not name:
-            continue
-
-        # --- Extract optional arg count ---
-        arg_count, pos = _extract_opt_arg_count(text, pos)
-
-        # --- Extract body ---
-        body, pos = _extract_body(text, pos)
-        body = body.strip()
-
-        if not body:
-            continue
-
-        # --- Special handling ---
-        if "DeclareMathOperator" in cmd:
-            body = f"\\operatorname{{{body}}}"
-            arg_count = 0
-
-        macros.append(MacroDef(name=name, arg_count=arg_count, body=body))
-
+    index = 0
+    while index < len(nodes):
+        node = nodes[index]
+        index += 1
+        if isinstance(node, LatexMacroNode) and node.macroname == "def":
+            definition, index = _def_definition(source, node, nodes, index)
+            macros.append(definition)
+        elif isinstance(node, LatexMacroNode) and (
+            node.macroname in _DEFINITION_MACROS
+            or node.macroname in _UNPROJECTED_DEFINITIONS
+        ):
+            definition = _definition(source, node)
+            if definition is not None:
+                macros.append(definition)
+        elif isinstance(node, LatexMacroNode) and node.nodeargd is not None:
+            macros.extend(_definitions_in(source, node.nodeargd.argnlist))
+        elif isinstance(node, (LatexGroupNode, LatexEnvironmentNode)):
+            macros.extend(_definitions_in(source, node.nodelist))
     return macros
 
 
-def _relative_source_lines(source_files: tuple[Path, ...]) -> str:
-    return "\n".join(f" *   {path.relative_to(REPO_ROOT)}" for path in source_files)
+def parse_macros(content: str, source_name: str) -> list[MacroDef]:
+    """Parse each macro definition of a TeX source.
+
+    A definition that has no MathJax form raises ProjectionError with the
+    source name, the line and the defined name."""
+    if _AT_LETTER in content:
+        raise ProjectionError(
+            f"{source_name}: the source holds {_AT_LETTER!r}, which the parser uses for @"
+        )
+    with_at_letters = _AT_LETTER_REGION_RE.sub(
+        lambda region: region.group(0).replace("@", _AT_LETTER), content
+    )
+    walker = LatexWalker(
+        with_at_letters, latex_context=_LATEX_CONTEXT, tolerant_parsing=False
+    )
+    nodes, _pos, _len = walker.get_latex_nodes()
+    return [
+        MacroDef(
+            *(
+                field.replace(_AT_LETTER, "@") if isinstance(field, str) else field
+                for field in macro
+            )
+        )
+        for macro in _definitions_in(_Source(source_name, walker), nodes)
+    ]
 
 
 def _unique_macros(macros: list[MacroDef]) -> list[MacroDef]:
@@ -285,7 +329,9 @@ def _read_manifest(manifest_path: Path) -> tuple[Path, ...]:
             sys.exit(1)
         files.append(resolved)
     if not files:
-        print(f"ERROR: manifest declares no macro files: {manifest_path}", file=sys.stderr)
+        print(
+            f"ERROR: manifest declares no macro files: {manifest_path}", file=sys.stderr
+        )
         sys.exit(1)
     return tuple(files)
 
@@ -293,55 +339,16 @@ def _read_manifest(manifest_path: Path) -> tuple[Path, ...]:
 def _read_macros(source_files: tuple[Path, ...]) -> list[MacroDef]:
     macros: list[MacroDef] = list(MATHJAX_SHIMS)
     for source_file in source_files:
-        macros.extend(parse_macros(_read_file(source_file)))
+        macros.extend(parse_macros(_read_file(source_file), str(source_file)))
     return _unique_macros(macros)
 
 
-def _esm_header(source_files: tuple[Path, ...]) -> str:
-    return """\
-/**
- * MathJax 3 macro configuration — generated by bin/generate-mathjax-config.py.
- *
- * DO NOT EDIT MANUALLY.  Source of truth:
-""" + _relative_source_lines(source_files) + "\n" + """\
- *
- * Usage (ESM):
- *   import { macros } from "./mathjax-macros.mjs";
- *   MathJax = { tex: { macros } };
- *
- * Usage (MathJax HTML config):
- *   <script>
- *     window.MathJax = {
- *       tex: { macros: { ... } }
- *     };
- *   </script>
- */
-
-"""
-
-
-def _ts_header(source_files: tuple[Path, ...]) -> str:
-    return """\
-/**
- * MathJax 3 macro configuration — generated by bin/generate-mathjax-config.py.
- *
- * DO NOT EDIT MANUALLY.  Source of truth:
-""" + _relative_source_lines(source_files) + "\n" + """\
- *
- * Usage:
- *   import { macros } from "./mathjax-macros";
- *   MathJax = { tex: { macros } };
- */
-
-/** A zero-argument macro replacement. */
+TS_PRELUDE = """\
 type ZeroArgMacro = string;
-
-/** A macro with N arguments. */
 type NArgMacro = [replacement: string, argCount: number];
+type DefaultArgMacro = [replacement: string, argCount: number, defaultArgument: string];
 
-/** MathJax 3 tex.macros configuration. */
-export const macros: Record<string, ZeroArgMacro | NArgMacro> = {
-"""
+export const macros: Record<string, ZeroArgMacro | NArgMacro | DefaultArgMacro> = {"""
 
 
 def _read_file(path: Path) -> str:
@@ -351,58 +358,21 @@ def _read_file(path: Path) -> str:
     return path.read_text()
 
 
-def _escape_for_js(body: str) -> str:
-    """Make a LaTeX body safe to embed in a JavaScript string literal.
-
-    - Double all backslashes
-    - Escape newlines and other control characters via \\n, \\t, etc.
-    - Other chars that break JS string literals get \\uXXXX encoding
-    """
-    body = body.replace("\\", "\\\\")
-    # Escape literal newlines (from multiline \\def bodies)
-    body = body.replace("\n", "\\n")
-    body = body.replace("\r", "\\r")
-    body = body.replace("\t", "\\t")
-    return body
+def _js_entry(macro: MacroDef) -> str:
+    value = json.dumps(
+        _mathjax_value(macro), ensure_ascii=False, separators=(", ", ": ")
+    )
+    return f'  "{macro.name}": {value},'
 
 
-def _format_0arg(body: str) -> str:
-    """Format a zero-arg macro as a JS string."""
-    return f'"{_escape_for_js(body)}"'
-
-
-def _format_narg(body: str, n: int) -> str:
-    """Format an N-arg macro as a JS tuple [body, n]."""
-    return f'["{_escape_for_js(body)}", {n}]'
-
-
-def generate_js(macros: list[MacroDef], source_files: tuple[Path, ...]) -> str:
+def generate_js(macros: list[MacroDef]) -> str:
     """Generate JavaScript ESM module content."""
-    lines: list[str] = [_esm_header(source_files), "export const macros = {"]
-
-    for m in macros:
-        if m.arg_count == 0:
-            lines.append(f'  "{m.name}": {_format_0arg(m.body)},')
-        else:
-            lines.append(f'  "{m.name}": {_format_narg(m.body, m.arg_count)},')
-
-    lines.append("};")
-    lines.append("")  # trailing newline
-    return "\n".join(lines)
+    return "\n".join(["export const macros = {", *map(_js_entry, macros), "};", ""])
 
 
-def generate_ts(macros: list[MacroDef], source_files: tuple[Path, ...]) -> str:
+def generate_ts(macros: list[MacroDef]) -> str:
     """Generate TypeScript module content."""
-    lines: list[str] = [_ts_header(source_files)]
-
-    for m in macros:
-        if m.arg_count == 0:
-            lines.append(f'  "{m.name}": {_format_0arg(m.body)},')
-        else:
-            lines.append(f'  "{m.name}": {_format_narg(m.body, m.arg_count)},')
-
-    lines.append("};\n")
-    return "\n".join(lines)
+    return "\n".join([TS_PRELUDE, *map(_js_entry, macros), "};\n"])
 
 
 def generate_json(macros: list[MacroDef]) -> str:
@@ -412,67 +382,92 @@ def generate_json(macros: list[MacroDef]) -> str:
     return json.dumps(_macro_object(macros), indent=2)
 
 
-def _macro_object(macros: list[MacroDef]) -> dict[str, str | list]:
+MathJaxValue = str | list[str | int]
+
+
+def _mathjax_value(macro: MacroDef) -> MathJaxValue:
+    if macro.default is not None:
+        return [macro.body, macro.arg_count, macro.default]
+    if macro.arg_count:
+        return [macro.body, macro.arg_count]
+    return macro.body
+
+
+def _macro_object(macros: list[MacroDef]) -> dict[str, MathJaxValue]:
     """Return the canonical MathJax ``tex.macros`` object."""
-    obj: dict[str, str | list] = {}
-    for m in macros:
-        obj[m.name] = m.body if m.arg_count == 0 else [m.body, m.arg_count]
-    return obj
+    return {macro.name: _mathjax_value(macro) for macro in macros}
 
 
-def update_preview_template(template_path: Path, macros: list[MacroDef]) -> None:
-    """Replace the generated macro map inside the preview template.
+def _newcommand(macro: MacroDef) -> str:
+    count = f"[{macro.arg_count}]" if macro.arg_count else ""
+    default = "" if macro.default is None else f"[{macro.default}]"
+    return f"\\newcommand{{\\{macro.name}}}{count}{default}{{{macro.body}}}"
 
-    The surrounding MathJax configuration is hand-owned by the template; only
-    the ``macros: {...},`` line between the explicit generation markers is a
-    derivative of ``styles/macros``. Keeping this in the same generator as the
-    JSON/JS outputs prevents the preview from becoming a second macro authority.
+
+GENERATED_TEMPLATES = (MATHJAX_CONFIG_PARTIAL, REVEALJS_TEMPLATE)
+
+
+def _generated_line_re(key: str) -> re.Pattern[str]:
+    return re.compile(rf"(?m)^(\s*{key}:\s*)\{{.*\}},[^\S\n]*$")
+
+
+def update_template_macros(template_path: Path, macros: list[MacroDef]) -> None:
+    """Replace the one ``macros: {...},`` line of a template.
+
+    The rest of the MathJax configuration belongs to the template. The
+    generated line is a projection of ``styles/macros``, so a template is
+    never a second macro authority. A template with no such line or with more
+    than one fails.
     """
-    start_marker = "<!--MATHJAX_MACROS_START-->"
-    end_marker = "<!--MATHJAX_MACROS_END-->"
     text = template_path.read_text()
-    start = text.find(start_marker)
-    end = text.find(end_marker, start + len(start_marker))
-    if start < 0 or end < 0:
+    line_re = _generated_line_re("macros")
+    if len(line_re.findall(text)) != 1:
         raise RuntimeError(
-            f"Preview template {template_path} is missing the MathJax generation markers"
+            f"Template {template_path} must contain exactly one generated macros line"
         )
-
-    section = text[start:end]
     replacement = json.dumps(_macro_object(macros), separators=(",", ":"))
-    section, count = re.subn(
-        r"(?m)^(\s*macros:\s*)\{.*\},\s*$",
-        lambda match: f"{match.group(1)}{replacement},",
-        section,
-        count=1,
-    )
-    if count != 1:
-        raise RuntimeError(
-            f"Preview template {template_path} must contain exactly one generated macros line"
-        )
-    template_path.write_text(text[:start] + section + text[end:])
+    text = line_re.sub(lambda match: f"{match.group(1)}{replacement},", text)
+    template_path.write_text(text)
 
 
-def generate_legacy_html(macros: list[MacroDef], source_files: tuple[Path, ...]) -> str:
+def generate_legacy_html(macros: list[MacroDef]) -> str:
     """Generate raw MathJax TeX definitions for the legacy HTML template.
 
     ``research_draft.html`` wraps this file in a MathJax delimiter. It is a
     projection of the same parsed macro API as every other target; it must not
     be built by separately concatenating source files.
     """
-    lines: list[str] = [
-        "% Generated by bin/generate-mathjax-config.py; DO NOT EDIT.",
-        "% Source of truth:",
-        *[f"%   {line.removeprefix(' * ')}" for line in _relative_source_lines(source_files).splitlines()],
-    ]
+    lines: list[str] = []
     for m in macros:
-        args = "" if m.arg_count == 0 else f"[{m.arg_count}]"
-        lines.append(f"\\newcommand{{\\{m.name}}}{args}{{{m.body}}}")
+        lines.append(_newcommand(m))
     lines.append("")
     return "\n".join(lines)
 
 
-def generate_html(macros: list[MacroDef], source_files: tuple[Path, ...]) -> str:
+READER_INPUT_CLASS = "math-macros"
+
+
+def generate_reader_input(macros: list[MacroDef]) -> str:
+    """Generate the macro definitions as a first input of a Pandoc Markdown reader.
+
+    The ``latex_macros`` extension of the Markdown reader applies each
+    ``\\newcommand`` that it reads to the TeX math after it, so each writer gets
+    the expansion of a macro and no writer needs a definition of its own
+    (Pandoc manual, "Extension: latex_macros"). The definitions are in a
+    fenced div that ``filters/math-macros.lua`` removes: a writer that keeps
+    raw TeX (ConTeXt, Markdown) would otherwise write them into its output.
+    """
+    lines: list[str] = [
+        f"::: {{.{READER_INPUT_CLASS}}}",
+    ]
+    for m in macros:
+        lines.append(_newcommand(m))
+    lines.append(":::")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def generate_html(macros: list[MacroDef]) -> str:
     """Generate a MathJax macro include for HTML documents.
 
     Quarto and other Pandoc HTML outputs register macros by rendering them:
@@ -481,17 +476,12 @@ def generate_html(macros: list[MacroDef], source_files: tuple[Path, ...]) -> str
     (Quarto: `include-before-body`) instead of defining macros of their own.
     """
     lines: list[str] = [
-        "<!-- MathJax macro include -- generated by bin/generate-mathjax-config.py.",
-        "     DO NOT EDIT MANUALLY.  Source of truth:",
-        _relative_source_lines(source_files).replace(" * ", "     "),
-        "-->",
         '<div style="display:none">',
         "\\(",
     ]
 
     for m in macros:
-        args = "" if m.arg_count == 0 else f"[{m.arg_count}]"
-        lines.append(f"\\newcommand{{\\{m.name}}}{args}{{{m.body}}}")
+        lines.append(_newcommand(m))
 
     lines.append("\\)")
     lines.append("</div>")
@@ -540,12 +530,19 @@ def main() -> None:
         help="Output path for the legacy raw-TeX HTML projection (default: --out-dir/math-macros.html)",
     )
     parser.add_argument(
-        "--preview-template",
+        "--reader-input",
+        type=Path,
+        default=None,
+        help="Output path for the macro input of a Markdown reader (default: --out-dir/math-macros.md)",
+    )
+    parser.add_argument(
+        "--mathjax-config",
         type=Path,
         default=None,
         help=(
-            "Pandoc preview template whose generated MathJax macro map should be refreshed. "
-            "The canonical template is updated automatically for the canonical output directory."
+            "A copy of templates/mathjax-config.html whose generated MathJax macro map should be "
+            "refreshed. The canonical MathJax configuration and the reveal.js template are "
+            "updated automatically for the canonical output directory."
         ),
     )
     parser.add_argument(
@@ -556,7 +553,11 @@ def main() -> None:
     args = parser.parse_args()
 
     source_files = _read_manifest(MACRO_MANIFEST)
-    all_macros = _read_macros(source_files)
+    try:
+        all_macros = _read_macros(source_files)
+    except ProjectionError as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        sys.exit(1)
 
     if args.count:
         zero = sum(1 for m in all_macros if m.arg_count == 0)
@@ -574,24 +575,29 @@ def main() -> None:
     json_path = args.json or (out_dir / "mathjax-macros.json")
     html_path = args.html or (out_dir / "mathjax-macros.html")
     legacy_html_path = args.legacy_html or (out_dir / "math-macros.html")
+    reader_input_path = args.reader_input or (out_dir / "math-macros.md")
 
-    js_content = generate_js(all_macros, source_files)
-    ts_content = generate_ts(all_macros, source_files)
+    js_content = generate_js(all_macros)
+    ts_content = generate_ts(all_macros)
     json_content = generate_json(all_macros)
-    html_content = generate_html(all_macros, source_files)
-    legacy_html_content = generate_legacy_html(all_macros, source_files)
+    html_content = generate_html(all_macros)
+    legacy_html_content = generate_legacy_html(all_macros)
+    reader_input_content = generate_reader_input(all_macros)
 
     js_path.write_text(js_content)
     ts_path.write_text(ts_content)
     json_path.write_text(json_content)
     html_path.write_text(html_content)
     legacy_html_path.write_text(legacy_html_content)
+    reader_input_path.write_text(reader_input_content)
 
-    preview_template = args.preview_template
-    if preview_template is None and out_dir.resolve() == OUT_DIR.resolve():
-        preview_template = PREVIEW_TEMPLATE
-    if preview_template is not None:
-        update_preview_template(preview_template, all_macros)
+    templates: list[Path] = []
+    if args.mathjax_config is not None:
+        templates = [args.mathjax_config]
+    elif out_dir.resolve() == OUT_DIR.resolve():
+        templates = list(GENERATED_TEMPLATES)
+    for template in templates:
+        update_template_macros(template, all_macros)
 
     zero = sum(1 for m in all_macros if m.arg_count == 0)
     narg = sum(1 for m in all_macros if m.arg_count > 0)
@@ -602,8 +608,9 @@ def main() -> None:
     print(f"Generated: {json_path}")
     print(f"Generated: {html_path}")
     print(f"Generated: {legacy_html_path}")
-    if preview_template is not None:
-        print(f"Updated: {preview_template}")
+    print(f"Generated: {reader_input_path}")
+    for template in templates:
+        print(f"Updated: {template}")
 
 
 if __name__ == "__main__":

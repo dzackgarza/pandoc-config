@@ -136,7 +136,7 @@ standalone and included (see [Rendering figures](#rendering-figures)).
 | `dzg-tikz` | the shared preamble and the macros, without document-level packages | standalone figures (the renderers use it) |
 | `dzg-mathjax` | tiers 1-2, `categories`, `spectral` | the MathJax-safe subset (Obsidian, blog) |
 | `dzg-dissertation` | the shared preamble, the tiers, then `dissertation-overrides.tex` | the dissertation |
-| `dzg-beamer` | `dzg-macros`, clearing Beamer's theorem names first | slides |
+| `dzg-beamer` | `preambles/dzg-math-preamble.tex`, `dzg-macros`, the arXiv theorem environments; needs the class option `notheorems` | slides (`templates/research_beamer.tex`) |
 
 ```latex
 \documentclass{amsart}
@@ -177,8 +177,12 @@ and `MACRO-SEMANTICS-AUDIT.md` hold the rule and the migration ledger.
 
 MathJax targets read a generated copy: `just generate-math-macros` parses the
 files in `styles/macros/mathjax-sources.txt` and writes
-`templates/css/mathjax-macros.{mjs,ts,json,html}` and the macro map of
-`templates/pandoc_preview_template.html`. `styles/obsidian/` holds the Obsidian
+`templates/css/mathjax-macros.{mjs,ts,json,html}`, the reader input
+`templates/css/math-macros.md` (the `\newcommand` lines for each Pandoc writer
+without such a template; AGENTS.md, "Templates that zettlr-pandoc exports
+with") and the macro maps of
+`templates/mathjax-config.html` (the MathJax configuration that each HTML
+template except reveal.js includes) and `templates/pandoc_revealjs_template.html`. `styles/obsidian/` holds the Obsidian
 setup.
 
 The macros need MathJax 4 with the `ams`, `mathtools` and `stmaryrd` TeX
@@ -187,6 +191,38 @@ packages. MathJax does not define stmaryrd's `\llbracket` and `\rrbracket`
 delimiters. A consumer runs the file, calls `registerStmaryrd(MathJax)` in
 `startup.ready` before `MathJax.startup.defaultReady()`, and adds `stmaryrd`
 to `tex.packages`. `just _test-mathjax-macros` typesets every macro this way.
+
+### Support for `\fps` in HTML consumers
+
+- **Pandoc preview:** `templates/pandoc_preview_template.html` registers the
+  package automatically with MathJax 4. To select that engine regardless of
+  the installed Pandoc version, use:
+
+  ```sh
+  pandoc input.md --standalone --to=html5 \
+    --template=templates/pandoc_preview_template.html \
+    --mathjax=https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js -o preview.html
+  ```
+
+  `just pandoc::compile-html` runs this template with the filters of a note
+  build (crossref, theorem environments, TikZ, citeproc).
+
+  The extension is a template partial, so it is included in the output even
+  when the editor embeds a local MathJax component. A preview using MathJax 3
+  does not support `\fps`; the default MathJax URL depends on the Pandoc version.
+- **Quarto and other HTML includes:** `templates/css/mathjax-macros.html`
+  defines macros, but does not select the engine or register TeX packages.
+  Including it alone does not support `\fps`. For support, the host must load
+  MathJax 4, run `templates/js/mathjax-stmaryrd.js` before engine startup, call
+  `registerStmaryrd(MathJax)` in `startup.ready` before `defaultReady()`, and
+  add `stmaryrd` to `tex.packages`, as described above.
+- **Obsidian:** the MathJax 3 engine does not support `\fps`. See
+  [Obsidian macro setup](styles/obsidian/README.md#what-wont-work-in-obsidian).
+- **reveal.js:** the current template does not register `stmaryrd`; it does not
+  support `\fps`.
+
+The macro has the same meaning in every generated definition; a consumer that
+lacks the required delimiters must not substitute single brackets.
 
 ## Figures
 
@@ -228,11 +264,12 @@ Each mathematical object (a Coxeter diagram, cusp diagram, lattice polygon,
 integral-affine sphere, lattice table, stratum, space, commutative diagram) is
 one file `figures/objects/<family>/<name>.tikz`: drawing commands without a
 `tikzpicture`, built from the constructors below, with its data source in its
-leading comment. A figure places it and draws on its named points:
+leading comment. A figure places it and draws on its named points; here the
+pic `Q` gives the points `Q-pstar`, `Q-1`, and so on:
 
 ```latex
 \begin{tikzpicture}
-  \pic (Q) {object=ade/minus-E8-minus};                          % points Q-pstar, Q-1, ...
+  \pic (Q) {object=ade/minus-E8-minus};
   \pic[scale=0.4, ias labels=multiplicities, ell={2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,4,6,4}]
     (S) at (8,0) {object=ias/symington-18-2-0};
   \draw[degeneration] (Q-pstar) -- (S-p16);
@@ -407,13 +444,15 @@ calls `just pandoc::<recipe>` (`just --list` in this repository shows all):
 ```bash
 just pandoc::compile-pandoc input_file=main.md output_name=paper template=research_draft.tex
 just pandoc::compile-tex main_file=main.tex output_name=paper
+just pandoc::compile-html notes.md notes.html refs.bib
 just pandoc::preview notes.md pdf research_draft.tex
 ```
 
 | Recipe | Does |
 | --- | --- |
-| `compile-pandoc`, `compile-pandoc-project` | markdown to PDF through a LaTeX template and latexmk |
+| `compile-pandoc`, `compile-pandoc-project` | markdown to PDF through a LaTeX template and latexmk; the bibliographies are the files of `PANDOC_BIB_SOURCE` (separated by `:`, empty for none), else `ZOTERO_GLOBAL_BIB` |
 | `compile-tex` | a LaTeX project with latexmk and the global bibliography |
+| `compile-html` | a Pandoc note to standalone HTML: the preview template, MathJax 4 with the central macros, TikZ figures as inline SVG, citeproc with the bibliographies of `bib_source` (as for `compile-pandoc`). The output appears only after a build without error: a missing tool, a figure that does not compile and an unknown citation stop the build, and the previous file stays |
 | `preview` | compile a markdown file and recompile on every change (entr), viewing the PDF in zathura |
 | `format-md`, `format-markdown` | one sentence per line (prettier), or semantic line breaks (flowmark) |
 | `render-figures` | see [Rendering figures](#rendering-figures) |
@@ -445,8 +484,76 @@ stylesheets and the generated MathJax macros.
 | `normalize_fenced_divs.lua` | fenced-div layout |
 | `obsidian.lua`, `obsidian_callouts.lua` | strip Obsidian wikilinks, comments and tags; render callouts |
 | `hide_solutions_html.lua`, `hide_solutions_pdf.lua` | collapse or drop solution blocks |
-| `replace_symbols_html.lua` | MathJax replacements for symbols it lacks (`\coloneqq`) |
+| `strip_unanswered_questions_tag.lua` | removes the `#unanswered_questions` tag (and the parentheses around it) from the text |
+| `math-macros.lua` | removes the macro definitions of `templates/css/math-macros.md` from the document |
+| `context-mathml.lua` | gives ConTeXt each formula as MathML, for its `mathml` module |
 | `components.lua`, `post-navigation.lua`, `youtube.lua`, `select_images.lua`, `semanticlean.lua` | blog components, navigation, embeds, image selection, make4ht HTML cleanup |
+
+### `convert_amsthm_envs.lua`
+
+For LaTeX, PDF and Beamer output, a theorem div becomes its environment:
+
+| Markdown | LaTeX |
+| --- | --- |
+| `::: {.theorem title="abcde" ref="thm:123"}` | `\begin{theorem}[abcde]\label{thm:123}` |
+| `::: {.theorem #thm:key title="abcde"}` | `\begin{theorem}[abcde]\label{thm:key}` |
+
+The title can hold math. The environments are `theorem`, `lemma`,
+`proposition`, `corollary`, `proof`, `remark`, `definition`, `example`,
+`conjecture`, `claim`, `observation`, `question`, `problem`, `assumption`,
+`warning`, `exercise`, `construction`, `notation` and `convention`. A proof
+div gets no label, also with an id. An id that ends in `:` (`#thm:`) gets
+no label. Markdown output keeps the div; other output adds the class
+`proofenv` for CSS.
+
+A label is wider than a reference. Each id that is not empty and does not
+end in `:` becomes a `\label` (`::: {.theorem #torelli}` gives
+`\label{torelli}`), but only a key of a theorem family becomes `\cref` from
+an `@` citation. zettlr-pandoc indexes only keys of a theorem family
+(`extract-references`), so a bare id is a LaTeX target that the editor does
+not see: no navigation, completion or rename. A bare id is kept for old
+documents (zettlr-pandoc#5, item B22).
+
+A citation of a theorem-family key becomes a cleveref reference before the
+natbib or biblatex writer makes it `\autocite`. The families are `thm`,
+`lem`, `prop`, `cor`, `def`, `rmk`, `ex`, `conj`, `clm`, `obs`, `qst`,
+`prob`, `ass`, `warn`, `exr`, `cons`, `not` and `conv`; a key is
+`<family>:<text>`, with text that is not empty. This list is the same as
+`THEOREM_FAMILY_METADATA` of zettlr-pandoc
+(`source/common/util/pandoc-quick-reference.ts`) and the table of the
+Quarto book filter `~/research/writing/.book/_extensions/local/amsthm-refs`,
+which resolves the same citations in HTML. A change goes into all three.
+
+| Markdown | LaTeX |
+| --- | --- |
+| `@thm:key` | `\cref{thm:key}` |
+| `[@thm:a; @lem:b]` | `\cref{thm:a,lem:b}` |
+| `[see @thm:key]` | `see \cref{thm:key}` |
+| `[@thm:key, part (ii)]` | `\cref{thm:key}, part (ii)` |
+| `[-@thm:key]` | `\ref{thm:key}` |
+| `@def:key [@MH73, I §3.1]` | `\cref{def:key} \autocite[I §3.1]{MH73}` |
+
+The prefix comes before the reference and the suffix after it (a Pandoc
+suffix has its own leading comma). A cleveref reference has no author, so
+`-@` drops the type name and gives the number with its link, as in
+"Torelli's theorem [-@thm:torelli]". In a cluster, each run of items
+without a prefix, a suffix or `-` is one `\cref{a,b}`, so cleveref writes
+its own conjunction; each other item is a reference of its own, and two
+theorem parts are set apart by `; `. A run of bibliography items stays one
+citation, set apart by a space. A cluster without a theorem-family key
+(`[@Ols04, Lem. 7.1]`) does not change. `\cref` needs cleveref, which
+`dzg-unified.sty` (the `research_draft`, `koma-article` and `ams-article`
+templates) and `research_paper.tex` load.
+
+### Copied code
+
+Two files are copies of a project of another author. A change of one of
+them starts from its source.
+
+| File | Source | Delta from the source |
+| --- | --- | --- |
+| `filters/include.lua` | `include-files.lua` of [pandoc-ext/include-files](https://github.com/pandoc-ext/include-files) (MIT) | An image path of an included file that starts with `resources/`, `rendered/`, `figures/` or `..` is not made relative to the folder of that file: these paths start at the root of the project (`figures/` is often a link to `~/.pandoc/figures`). Upstream has no option for this, so the copy stays. |
+| `bin/xpandlatex` | `xpandlatex` of [xpandlatex/xpandlatex](https://github.com/xpandlatex/xpandlatex), commit `6261f3c` | A command name can hold `@`; `\providecommand` defines a macro as `\newcommand` does; a `\newlabel` of the `.aux` file can have more than two groups (hyperref writes five); the option `-L`/`--annotate-labels` puts the number of each `\label` from the `.aux` file after it as a TeX comment. The `extract-ref` recipe runs it. |
 
 `defaults/`, `csl/` and `bib/` hold pandoc defaults, citation styles and the
 bibliography.
@@ -457,14 +564,20 @@ bibliography.
 (`tests/test-latex-macros.tex`), compiles every
 template, the TikZ vocabulary and every figure object (`tests/test-tikz-macros.tex`,
 pdflatex), the tikzcd filter, the Lamport-proof filter, the poset layout
-(`tests/test-posets.tex`, lualatex) and checks that the generated reference
-below is current. The commit hook runs it.
+(`tests/test-posets.tex`, lualatex), the `compile-pandoc` recipe
+(`tests/test-compile-pandoc.sh`), the `compile-html` recipe
+(`tests/test-compile-html.sh`), the `hide_solutions` filters
+(`tests/test-hide-solutions.sh`), `bin/pandoc_stripmacros.sh`
+(`tests/test-stripmacros.sh`) and a captionless table inside a theorem
+environment through that recipe (`tests/test-theorem-tables.sh`, which fails
+on each TeX error in the log, as latexmk runs in force mode), and checks that
+the generated reference below is current. The commit hook runs it.
 
 <!-- BEGIN GENERATED REFERENCE: bin/generate-readme-reference.py -->
 
 ## Reference (generated)
 
-Regenerate with `just readme-reference`; `just test` fails when this section is stale.
+Regenerate with `just readme-reference`.
 
 ## Math macros and environments
 
@@ -490,6 +603,28 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\UU` | 0 | `\mathbb{U}` |
 | `\VV` | 0 | `{\mathbf{V}}` |
 | `\ZZ` | 0 | `{\mathbf{Z}}` |
+| `\irrationals` | 0 | `{\mathbb{P}}` |
+| `\Prob` | 0 | `{\mathbb{P}}` |
+| `\halfplane` | 0 | `{\mathbb{H}}` |
+| `\quaternions` | 0 | `{\mathbb{H}}` |
+| `\halfspace` | 0 | `{\mathbb{H}}` |
+| `\hyperbolicspace` | 0 | `{\mathbb{H}}` |
+| `\quatprojective` | 0 | `{\mathbb{HP}}` |
+| `\circlegroup` | 0 | `{\mathbb{T}}` |
+| `\sphere` | 0 | `{\mathbb{S}}` |
+| `\sorgenfrey` | 0 | `{\mathbb{S}}` |
+| `\mobiusband` | 0 | `{\mathbb{M}}` |
+| `\Gm` | 0 | `{\GG_m}` |
+| `\Ga` | 0 | `{\GG_a}` |
+| `\octonions` | 0 | `{\mathbb{O}}` |
+| `\annulus` | 0 | `{\mathbb{A}}` |
+| `\adeles` | 0 | `{\mathbb{A}}` |
+| `\polys` | 0 | `{\mathbb{P}}` |
+| `\primes` | 0 | `{\mathbb{P}}` |
+| `\schur` | 0 | `{\mathbb{S}}` |
+| `\projtangent` | 0 | `{\mathbb{T}}` |
+| `\hypercohomology` | 0 | `{\mathbb{H}}` |
+| `\openball` | 0 | `{\mathbb{B}}` |
 | `\GGr` | 0 | `{\mathbb{Gr}}` |
 | `\OP` | 0 | `{\mathbb{OP}}` |
 | `\SpSp` | 0 | `{\mathbb{S}}` |
@@ -498,9 +633,9 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\FFbar` | 0 | `{\bar\FF}` |
 | `\FFp` | 0 | `{\FF_p}` |
 | `\FFpn` | 0 | `{\FF_{p^n}}` |
-| `\Fpbar` | 0 | `\bar{\FF_p}` |
+| `\Fpbar` | 0 | `\overline{\FF_p}` |
 | `\fq` | 0 | `{\FF_{q}}` |
-| `\fqbar` | 0 | `\bar{\FF_{q}}` |
+| `\fqbar` | 0 | `\overline{\FF_{q}}` |
 | `\fqr` | 0 | `{\FF_{q^r}}` |
 | `\kG` | 0 | `{kG}` |
 | `\kk` | 0 | `{\mathbf{k}}` |
@@ -677,10 +812,10 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\semi` | 0 | `{\mathrm{semi}}` |
 | `\semisimple` | 0 | `{\mathrm{ss}}` |
 | `\semisimplification` | 0 | `{\mathrm{ss}}` |
+| `\semistable` | 0 | `{\mathrm{ss}}` |
 | `\sing` | 0 | `{\mathrm{sing}}` |
 | `\smol` | 0 | `{\mathrm{small}}` |
 | `\snc` | 0 | `{\mathrm{snc}}` |
-| `\ss` | 0 | `{\mathrm{ss}}` |
 | `\stable` | 0 | `\mathrm{st}` |
 | `\std` | 0 | `\text{std}` |
 | `\trop` | 0 | `\mathrm{trop}` |
@@ -772,8 +907,9 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\delbar` | 0 | `{ \bar{\del}}` |
 | `\depth` | 0 | `\operatorname{depth}` |
 | `\Der` | 0 | `{ \operatorname{Der} }` |
-| `\det` | 0 | `\operatorname{det}` |
 | `\diag` | 0 | `\operatorname{diag}` |
+| `\diagonal` | 0 | `\Delta` |
+| `\diagonalfunctor` | 0 | `\Delta` |
 | `\diam` | 0 | `{\operatorname{diam}}` |
 | `\Diff` | 0 | `\operatorname{Diff}` |
 | `\Diffeo` | 0 | `{\operatorname{Diffeo}}` |
@@ -783,7 +919,8 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\Disk` | 0 | `{\operatorname{Disk}}` |
 | `\Dist` | 0 | `\operatorname{Dist}` |
 | `\dist` | 0 | `\operatorname{dist}` |
-| `\div` | 0 | `\operatorname{div}` |
+| `\divisibility` | 0 | `\operatorname{div}` |
+| `\divisorof` | 0 | `\operatorname{div}` |
 | `\Div` | 0 | `\operatorname{Div}` |
 | `\dlog` | 0 | `\operatorname{dLog}` |
 | `\dom` | 0 | `\operatorname{dom}` |
@@ -886,7 +1023,6 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\mHH` | 0 | `{\operatorname{HH}}` |
 | `\minor` | 0 | `{\operatorname{minor}}` |
 | `\minpoly` | 0 | `{\operatorname{minpoly}}` |
-| `\mod` | 0 | `\operatorname{mod}` |
 | `\Mor` | 0 | `\operatorname{Mor}` |
 | `\mproj` | 0 | `\operatorname{mProj}` |
 | `\mspec` | 0 | `\operatorname{mSpec}` |
@@ -981,6 +1117,7 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\SO` | 0 | `{\operatorname{SO}}` |
 | `\soc` | 0 | `\operatorname{Soc}` |
 | `\spanof` | 0 | `\operatorname{span}` |
+| `\Sp` | 0 | `{\operatorname{Sp}}` |
 | `\Spc` | 0 | `\operatorname{Spc}` |
 | `\Spec` | 0 | `\operatorname{Spec}` |
 | `\Spf` | 0 | `\operatorname{Spf}` |
@@ -994,7 +1131,7 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\submfds` | 0 | `\operatorname{SubMfds}` |
 | `\SU` | 0 | `{\operatorname{SU}}` |
 | `\Sum` | 0 | `\sum` |
-| `\orthogonalsum` | 0 | `\mathop{\perp}\displaylimits` |
+| `\orthogonalsum` | 0 | `\mathop{\perp}` |
 | `\supp` | 0 | `\operatorname{supp}` |
 | `\Supp` | 0 | `{\operatorname{Supp}}` |
 | `\Sw` | 0 | `{\mathrm{Sw}}` |
@@ -1004,7 +1141,7 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\Symalg` | 0 | `\sym` |
 | `\Symb` | 0 | `\operatorname{Symb}` |
 | `\Symbil` | 0 | `\operatorname{SymBil}` |
-| `\Symp` | 0 | `{\operatorname{Sp}}` |
+| `\Symp` | 0 | `{\operatorname{Symp}}` |
 | `\Tatesymbol` | 0 | `\operatorname{TateSymb}` |
 | `\Taut` | 0 | `\operatorname{Taut}` |
 | `\TC` | 0 | `{\operatorname{TC}}` |
@@ -1049,7 +1186,7 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\zbar` | 0 | `\bar{z}` |
 | `\ZHB` | 0 | `\operatorname{ZHB}` |
 | `\Ag` | 0 | `{\mathcal{A}_g}` |
-| `\agbar` | 0 | `\bar{\Ag}` |
+| `\agbar` | 0 | `\overline{\Ag}` |
 | `\Ahat` | 0 | `\hat{ \operatorname{A}}_g` |
 | `\B` | 0 | `{\mathbf{B}}` |
 | `\bmgn` | 0 | `{ \bar{\mathcal{M}}_{g, n} }` |
@@ -1090,7 +1227,7 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\mbar` | 0 | `\bar{\mathcal{M}}` |
 | `\Mg` | 0 | `{\mathcal{M}_g}` |
 | `\mg` | 0 | `{ \mathcal{M}_{g} }` |
-| `\Mgbar` | 0 | `\bar{\Mg}` |
+| `\Mgbar` | 0 | `\overline{\Mg}` |
 | `\Mgn` | 0 | `{ \mathcal{M}_{g, n} }` |
 | `\Mell` | 0 | `{ \mathcal{M}_{\mathrm{ell}} }` |
 | `\mH` | 0 | `{ \mathsf{H} }` |
@@ -1146,6 +1283,15 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\divergence` | 0 | `{ \nabla\cdot }` |
 | `\divides` | 0 | `\mathrel{\|}` |
 | `\notdivides` | 0 | `\nmid` |
+| `\exactlydivides` | 0 | `\mathrel{\Vert}` |
+| `\given` | 0 | `\mathrel{\vert}` |
+| `\presentationbar` | 0 | `\mathrel{\vert}` |
+| `\restrict` | 0 | `\vert` |
+| `\thetaseparator` | 0 | `\mathrel{\vert}` |
+| `\diracbar` | 0 | `\vert` |
+| `\blockseparator` | 0 | `\vert` |
+| `\arrayrule` | 0 | `\vert` |
+| `\verticalequals` | 0 | `\Vert` |
 | `\dV` | 0 | `\,dV` |
 | `\dalpha` | 0 | `\,d\alpha` |
 | `\dA` | 0 | `\,dA` |
@@ -1197,7 +1343,7 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\normalizer` | 0 | `{ N }` |
 | `\notimplies` | 0 | `\centernot\implies` |
 | `\ofrom` | 0 | `\overset{\circ}{\leftarrow}` |
-| `\onto` | 0 | `\twoheadhthtarrow` |
+| `\onto` | 0 | `\twoheadrightarrow` |
 | `\oto` | 0 | `\overset{\circ}{\rightarrow}` |
 | `\padic` | 0 | `p\dash\text{adic}` |
 | `\plocal` | 0 | `{ \scriptsize {}_{ \localize{p} } }` |
@@ -1435,6 +1581,7 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\ubb` | 0 | `^{\rm BB}` |
 | `\dto` | 0 | `\Rightarrow` |
 | `\fign` | 0 | `Fig.~\ref{fig:discforms}` |
+| `\ditto` | 0 | `` |
 | `\hoV` | 0 | `\widehat{\overline V}` |
 | `\hoD` | 0 | `\widehat{\overline D}` |
 | `\ooT` | 0 | `\overline{\overline T}` |
@@ -1515,6 +1662,21 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | --- | --- | --- |
 | `\abs` | 1 | `{\left\lvert {#1} \right\rvert}` |
 | `\cardinality` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\determinant` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\elementorder` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\subgroupindex` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\setmeasure` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\totalvariation` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\multiindexsize` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\lengthof` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\linearsystem` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\realization` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\gradeddegree` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\underlyingspace` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\operatorabs` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\divisorsupport` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\partitionmesh` | 1 | `{\left\lvert {#1} \right\rvert}` |
+| `\entrymatrix` | 1 | `{\left\lVert {#1} \right\rVert}` |
 | `\disc` | 1 | `{\operatorname{disc}\left( {#1} \right)}` |
 | `\norm` | 1 | `{\left\lVert {#1} \right\rVert}` |
 | `\normm` | 1 | `{\left\lVert \left\lVert {#1} \right\rVert\right\rVert}` |
@@ -1567,7 +1729,7 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\coInduction` | 2 | `\mathrm{coInd}^{#1}_{#2}` |
 | `\sheafify` | 1 | `\left( #1 \right)^{\scriptscriptstyle \mathrm{sh}}` |
 | `\padiccompletion` | 2 | `{ {#1}_{\widehat{#2}} }` |
-| `\complete` | 1 | `{ {}_{ \hat{#1} } }` |
+| `\complete` | 1 | `{ {}_{ \widehat{#1} } }` |
 | `\takecompletion` | 1 | `{ \overbrace{#1}^{\widehat{\hspace{4em}}} }` |
 | `\kv` | 0 | `{ k_{\hat{v}} }` |
 | `\Lv` | 0 | `{ L_{\hat{v}} }` |
@@ -1642,19 +1804,17 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\conjugate` | 1 | `{\overline{{#1}}}` |
 | `\closure` | 1 | `\overline{#1}` |
 | `\univcover` | 1 | `\overline{#1}` |
-| `\bar` | 1 | `\overline{#1}` |
-| `\hat` | 1 | `\widehat{#1}` |
 | `\bundle` | 1 | `\mathcal{#1}` |
 | `\vector` | 1 | `\mathbf{#1}` |
 | `\vhat` | 1 | `\widehat{ \vector{#1} }` |
-| `\diagonal` | 1 | `\Delta` |
-| `\Diagonal` | 1 | `\Delta` |
 | `\correspond` | 1 | `\theset{\substack{#1}}` |
 | `\converges` | 1 | `\overset{#1}` |
 | `\convergesto` | 1 | `\overset{#1}\too` |
 | `\ddd` | 2 | `{\frac{d #1}{d #2}\,}` |
 | `\dd` | 2 | `{\frac{\partial #1}{\partial #2}\,}` |
 | `\evalfrom` | 0 | `\Big\|` |
+| `\evaluated` | 1 | `{\left. {#1} \right\rvert}` |
+| `\restricted` | 1 | `{\left. {#1} \right\rvert}` |
 | `\restrictionof` | 2 | `{\left.{{#1}} \right\|_{{#2}} }` |
 | `\ddt` | 0 | `\tfrac{\dif}{\dif t}` |
 | `\ddx` | 0 | `\tfrac{\dif}{\dif x}` |
@@ -1674,8 +1834,10 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\constantsheaf` | 1 | `\underline{#1}` |
 | `\vecc` | 2 | `\textcolor{#1}{\textbf{#2}}` |
 | `\places` | 1 | `\mathrm{Pl}\qty{#1}` |
-| `\ZZlocal` | 1 | `{ \ZZ_{\hat{#1}} }` |
+| `\ZZlocal` | 1 | `{ \ZZ_{\widehat{#1}} }` |
 | `\rad` | 1 | `\sqrt{#1}` |
+| `\rising` | 2 | `\qty{#1}^{ \qty{#2} }` |
+| `\falling` | 2 | `\qty{#1}_{ \qty{#2} }` |
 | `\elts` | 2 | `{ {#1}_1, {#1}_2, \cdots, {#1}_{#2}}` |
 | `\tselts` | 2 | `{ \theset{ {#1}_1, {#1}_2, \cdots, {#1}_{#2} } }` |
 | `\mix` | 1 | `\overset{\scriptscriptstyle {#1} }{\times}` |
@@ -1733,7 +1895,11 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\dif` | 0 | `\mathop{}\!\operatorname{d}` |
 | `\rotate` | 2 | `{\style{display: inline-block; transform: rotate(#1deg)}{#2}}` |
 | `\rrrarrows` | 0 | `\mathrel{\substack{\textstyle\rightarrow\\[-0.6ex] \textstyle\rightarrow \\[-0.6ex] \textstyle\rightarrow}}` |
-| `\righttriplearrows` | 0 | `\operatorname{{\; \tikz{ \foreach \y in {0, 0.1, 0.2} { \draw [-stealth] (0, \y) -- +(0.5, 0);}} \; }}` |
+| `\righttriplearrows` | 0 | `\mathrel{\substack{\rightarrow\\[-1ex]\rightarrow\\[-1ex]\rightarrow}}` |
+| `\contradiction` | 0 | `\mathord{\lightning}` |
+| `\multichoose` | 2 | `{\left(\kern-.3em\left(\genfrac{}{}{0pt}{}{#1}{#2}\right)\kern-.3em\right)}` |
+| `\qty` | 1 | `\left( #1 \right)` |
+| `\intvl` | 1 | `\left[ #1 \right]` |
 | `\bdlattice` | 2 | `\overline{#1}_{ #2 }` |
 | `\perpin` | 2 | `#2^{\perp_{#1}}` |
 | `\signature` | 1 | `\operatorname{sign}\qty{#1}` |
@@ -1752,15 +1918,16 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\thecone` | 1 | `\mathfrak{#1}` |
 | `\theposet` | 1 | `\mathcal{#1}` |
 | `\modulistack` | 1 | `\mathcal{#1}` |
-| `\RN` | 1 | `\textup{\uppercase\expandafter{\romannumeral#1}}` |
 | `\torcptf` | 2 | `\overline{#1}^{#2}` |
 
 ### `styles/macros/tier3-tex-complex.tex`
 
 | Macro | Args | Expansion |
 | --- | --- | --- |
-| `\qed` | 0 | `\hfill\ensuremath{\blacksquare}` |
-| `\RM` | 1 | `\textup{\uppercase\expandafter{\romannumeral#1}}%` |
+| `\qedsymbol` | 0 | `\ensuremath{\blacksquare}` |
+| `\RM` | 1 | `\textup{\uppercase\expandafter{\romannumeral#1}}` |
+| `\RN` | 1 | `\textup{\uppercase\expandafter{\romannumeral#1}}` |
+| `\righttriplearrows` | 0 | `\operatorname{{\; \tikz{ \foreach \y in {0, 0.1, 0.2} { \draw [-stealth] (0, \y) -- +(0.5, 0);}} \; }}` |
 | `\dqty` | 1 | `\left( \left( {#1} \right) \right)` |
 | `\fourcase` | 4 | `\begin{cases}{#1} & {#2} \\ {#3} & {#4}\end{cases}` |
 | `\cvec` | 2 | `{ \begin{bmatrix} {#1} \\ {#2} \end{bmatrix} }` |
@@ -1777,19 +1944,21 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\QHS` | 0 | `\mathbf{Q}\kern-0.5pt\operatorname{HS}` |
 | `\BGL` | 0 | `\mathbf{B}\mkern-3mu \operatorname{GL}` |
 | `\gitquot` | 0 | `{ \mathbin{/\mkern-6mu/}}` |
-| `\boldsymbol` | 0 | `\bm` |
+| `\surjectsvia` | 2 | `\xrightarrow[#1]{#2} { \mathrel{\mkern-16mu}\rightarrow }\,` |
 | `\quotleft` | 2 | `{}_{#2}\mkern-.5mu\backslash\mkern-2mu^{#1}` |
 | `\quotright` | 2 | `{}^{#1}\mkern-2mu/\mkern-2mu_{#2}` |
 | `\dcoset` | 3 | `\,\scriptscriptstyle {\textstyle #1} \mkern-4mu\scalebox{1.5}{$\diagdown$}\mkern-5mu^{\textstyle #2} \mkern-4mu\scalebox{1.5}{$\diagup$}\mkern-5mu{\textstyle #3}` |
 | `\dcosetl` | 2 | `\scriptscriptstyle {\textstyle #1} \mkern-4mu\scalebox{1.5}{$\diagdown$}\mkern-5mu^{\textstyle #2}` |
 | `\dcosetr` | 2 | `\scriptscriptstyle {\textstyle #1} \mkern-4mu\scalebox{1.5}{$\diagup$}\mkern-5mu{\textstyle #2}` |
 | `\leftquotient` | 2 | `{\textstyle #1} \mkern-4mu\scalebox{1.5}{$\diagdown$}\mkern-5mu^{\textstyle #2}` |
+| `\multichoose` | 2 | `{\left(\kern-.3em\left(\genfrac{}{}{0pt}{}{#1}{#2}\right)\kern-.3em\right)}` |
 | `\aug` | 0 | `\fboxsep=-\fboxrule\!\!\!\fbox{\strut}\!\!\!` |
 | `\bigast` | 0 | `{\mathop{\text{\Large $\ast$}}}` |
 | `\connectsum` | 0 | `\mathop{ \Large\mypound }` |
 | `\horzbar` | 0 | `\rule[.5ex]{2.5ex}{0.5pt}` |
 | `\vertbar` | 0 | `\rule[-1ex]{0.5pt}{2.5ex}` |
 | `\mypound` | 0 | `\scalebox{0.8}{\raisebox{0.4ex}{\#}}` |
+| `\ratmap` | 1 | `\mathbin{\tikz [baseline=-0.25ex,-latex, dashed,#1] \draw [#1] (0pt,0.5ex) -- (1.3em,0.5ex);}` |
 | `\p` | 0 | `\prime` |
 | `\pp` | 0 | `{\prime\prime}` |
 | `\ph` | 0 | `\protect\kern -2pt\protect\phantom{.}` |
@@ -1800,7 +1969,6 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\myraise` | 0 | `\raise.65pt` |
 | `\phmi` | 0 | `\myraise\hbox{$\ph^-$}\protect\kern -2pt` |
 | `\phpl` | 0 | `\myraise\hbox{$\ph^+$}\protect\kern -2pt` |
-| `\otherbar` | 0 | `\prime` |
 | `\exo` | 0 | `*` |
 | `\mA` | 0 | `\myraise\hbox{$\ph^-$}\protect\kern -4pt A` |
 | `\mD` | 0 | `\myraise\hbox{$\ph^-$}\protect\kern -2pt D` |
@@ -1832,7 +2000,6 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\mapsfrom` | 0 | `\mathrel{\reflectbox{\ensuremath{\mapsto}}}` |
 | `\envlist` | 0 | `\leavevmode\vspace{-1.00\baselineskip}` |
 | `\one` | 0 | `\mathbbm{1}` |
-| `\contradiction` | 0 | `\mathord{\lightning}` |
 | `\dzg` | 1 | `\@ifundefined{todo}{#1}{\todo[color=blue!40]{#1}}` |
 | `\dzginline` | 1 | `\@ifundefined{todo}{#1}{\todo[inline,color=blue!40]{#1}}` |
 
@@ -1840,9 +2007,9 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 
 | Macro | Args | Expansion |
 | --- | --- | --- |
-| `\mid` | 0 | `\mathrel{\Big\|}` |
 | `\thesubsection` | 0 | `\thesection.\arabic{subsection}` |
 | `\thesubsection` | 0 | `\thesection\Alph{subsection}` |
+| `\@tocline` | 7 | `\relax \ifnum #1>\c@tocdepth \else \par \addpenalty\@secpenalty\addvspace{#2}\begingroup \hyphenpenalty\@M \@ifempty{#4}{\@tempdima\csname r@tocindent\number#1\endcsname\relax }{\@tempdima#4\relax }\parindent\z@ \leftskip#3\relax \advance\leftskip\@tempdima\relax \rightskip\@pnumwidth plus4em \parfillskip-\@pnumwidth #5\leavevmode\hskip-\@tempdima \ifcase #1 \or\or \hskip 2em \or \hskip 3em \else \hskip 4em \fi#6\nobreak\relax \hfill\hbox to\@pnumwidth{\@tocpagenum{#7}}\par\nobreak \endgroup \fi` |
 
 ### `styles/macros/categories.tex`
 
@@ -1998,7 +2165,6 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 | `\SH` | 0 | `{\mathsf{SH}}` |
 | `\Spaces` | 0 | `{\mathsf{Spaces}}` |
 | `\Spectra` | 0 | `{\mathsf{Sp}}` |
-| `\Sp` | 0 | `{\mathsf{Sp}}` |
 | `\Top` | 0 | `{\mathsf{Top}}` |
 | `\Bord` | 0 | `{\mathsf{Bord}}` |
 | `\TQFT` | 0 | `{\mathsf{TQFT}}` |
@@ -2109,7 +2275,9 @@ Regenerate with `just readme-reference`; `just test` fails when this section is 
 
 ### `styles/macros/figure-include.tex`
 
-No macro or environment definitions.
+| Macro | Args | Expansion |
+| --- | --- | --- |
+| `\ctikzsvg` | 2 | `\begingroup \CatchFileEdef\abspath{\|kpsewhich "#2"}{\endlinechar=-1 }\immediate\write18{python3 /home/dzack/.pandoc/bin/render_figures.py \abspath}\filename@parse{#2}\@expandtwoargs\in@{objects/}{\filename@area}\ifin@\edef\dzg@svgdir{\filename@area}\else\def\dzg@svgdir{}\fi \begin{center}% \includesvg[#1]{/home/dzack/.pandoc/figures/rendered/\dzg@svgdir\filename@base}% \end{center}\endgroup` |
 
 ### `styles/macros/environments.tex`
 
@@ -2118,7 +2286,8 @@ No macro or environment definitions.
 | `\rmargnote` | 1 | `\marginnote{{\footnotesize #1}}` |
 | `\quote` | 0 | `\myblock` |
 | `\endquote` | 0 | `\endmyblock` |
-| `\stacktype` | 0 | `L` |
+| `\danger` | 1 | `\renewcommand\stacktype{L}\scaleto{\stackon[1.0pt]{\color{Maroon}$\triangle$}{\tiny\bfseries !}}{#1}` |
+| `\@endtheorem` | 0 | `\vspace{-1.5em} \rmargnote{\pgfornament[width=1.5em, color=Maroon]{94}} \endtrivlist\@endpefalse` |
 
 | Environment | Heading or definition |
 | --- | --- |
@@ -2139,7 +2308,6 @@ No macro or environment definitions.
 | `solution` | `Solution` |
 | `strategy` | `Strategy` |
 | `concept` | `Concepts Used` |
-| `exercise` | `Exercise` |
 | `exercise` | `Exercise` |
 | `slogan` | `Slogan` |
 | `question` | `Question` |
@@ -2200,7 +2368,6 @@ No macro or environment definitions.
 | `\DD` | 0 | `\mathbf{D}` |
 | `\Sch` | 0 | `\operatorname{Sch}` |
 | `\Sets` | 0 | `\operatorname{\mathsf{Sets}}` |
-| `\Sp` | 0 | `\operatorname{Sp}` |
 | `\bbcpt` | 1 | `\cpt{#1}^{ \BB }` |
 | `\bd` | 0 | `\partial` |
 | `\coxfan` | 0 | `\torfan^{\cox}` |
@@ -2297,6 +2464,29 @@ No macro or environment definitions.
 | `dynkin-folding/D-to-B` | `\pic {object=dynkin-folding/D-to-B}` | `The folding D_{n+1} -> B_n by the reflection of D_{n+1} swapping its two short arms (the group S_2): the classical foldings of simply-laced Dynkin diagrams, table in the dissertation, ...` |
 | `dynkin-folding/D4-to-G2` | `\pic {object=dynkin-folding/D4-to-G2}` | `The folding D_4 -> G_2 by the rotation of D_4 by 2 pi / 3 (the group S_3): the classical foldings of simply-laced Dynkin diagrams, table in the dissertation, ...` |
 | `dynkin-folding/E6-to-F4` | `\pic {object=dynkin-folding/E6-to-F4}` | `The folding E_6 -> F_4 by the reflection of E_6 (the group S_2): the classical foldings of simply-laced Dynkin diagrams, table in the dissertation, ...` |
+| `ias/p2-figure-01-01` | `\pic {object=ias/p2-figure-01-01}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-01-02` | `\pic {object=ias/p2-figure-01-02}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-02-01` | `\pic {object=ias/p2-figure-02-01}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-02-02` | `\pic {object=ias/p2-figure-02-02}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-03-01` | `\pic {object=ias/p2-figure-03-01}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-03-02` | `\pic {object=ias/p2-figure-03-02}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-04-01` | `\pic {object=ias/p2-figure-04-01}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-04-02` | `\pic {object=ias/p2-figure-04-02}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-05-01` | `\pic {object=ias/p2-figure-05-01}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-05-02` | `\pic {object=ias/p2-figure-05-02}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-05-03` | `\pic {object=ias/p2-figure-05-03}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-06-01` | `\pic {object=ias/p2-figure-06-01}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-06-02` | `\pic {object=ias/p2-figure-06-02}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-07-01` | `\pic {object=ias/p2-figure-07-01}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-07-02` | `\pic {object=ias/p2-figure-07-02}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-08-01` | `\pic {object=ias/p2-figure-08-01}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-08-02` | `\pic {object=ias/p2-figure-08-02}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-09-01` | `\pic {object=ias/p2-figure-09-01}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-figure-09-02` | `\pic {object=ias/p2-figure-09-02}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-node-smoothing-step-2-01` | `\pic {object=ias/p2-node-smoothing-step-2-01}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-node-smoothing-step-2-02` | `\pic {object=ias/p2-node-smoothing-step-2-02}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-node-smoothing-step-3-01` | `\pic {object=ias/p2-node-smoothing-step-3-01}` | `P2 integral-affine surgery drawing.` |
+| `ias/p2-node-smoothing-step-3-02` | `\pic {object=ias/p2-node-smoothing-step-3-02}` | `P2 integral-affine surgery drawing.` |
 | `ias/sterk3-ias` | `\pic {object=ias/sterk3-ias}` | `Gamma(X_0) = B_3(l) at Sterk cusp 3, l = (2,0^15,2,4,6,4,0,4) [AEGS Ex. 4.13, Fig. 13 left], drawn in the integral lattice of unit squares: R the triangulated region: the six unit squares of ...` |
 | `ias/sterk3-kulikov` | `\pic {object=ias/sterk3-kulikov}` | `The Kulikov central fibre X_0 of B_3(l) at Sterk cusp 3, l = (2,0^15,2,4,6,4,0,4) [AEGS Ex. 4.13, Fig. 13 middle]: the dual complex of the triangulation of Gamma(X_0) (objects/ias/sterk3-ias, same ...` |
 | `ias/symington-18-0-0` | `\pic {object=ias/symington-18-0-0}` | `The Symington polygon P(l) of the 0-cusp (18,0,0)_1 = U + E_8^2 of F_{(2,2,0)} [AEGS §4.2, Fig. 12], cut open along p_19 p_2: sides 2..18, and Symington surgeries with the roots 1 and 19 on the sides ...` |
@@ -2330,8 +2520,10 @@ No macro or environment definitions.
 | `spaces/sphere-2` | `\pic {object=spaces/sphere-2}` | `The 2-sphere S^2, radius 1 about the origin, drawn with its equator and a meridian, back halves dashed.` |
 | `spaces/torus-fundamental-square` | `\pic {object=spaces/torus-fundamental-square}` | `The fundamental square of the torus, word a b a^{-1} b^{-1}: the square [0,6]^2 with the horizontal sides glued (a, one arrow tip) and the vertical sides glued (b, two arrow tips).` |
 | `spaces/torus` | `\pic {object=spaces/torus}` | `The torus T^2: outer radii 4 and 2, centred at the origin.` |
+| `toric/a1-cone-resolution` | `\pic {object=toric/a1-cone-resolution}` | `The A_1 cone sigma = Cone((0,1),(2,-1)) and its regular subdivision by (1,0).` |
 | `toric/fan-F2` | `\pic {object=toric/fan-F2}` | `The fan of the Hirzebruch surface F_2, the normal fan of the lattice quadrilateral P_{2,4} = conv{(0,0), (2,0), (4,1), (0,1)} [CLS Example 2.3.16]: rays rho_1..rho_4 = (1,0), (0,1), (-1,2), (0,-1) ...` |
 | `toric/fan-P1` | `\pic {object=toric/fan-P1}` | `The fan of P^1 in N_R = R: sigma_0 = R_{>=0} = Cone(rho_0), sigma_1 = R_{<=0} = Cone(rho_1), the normal fan of an interval [CLS Example 2.4.10].` |
+| `toric/p2-anticanonical-polar` | `\pic {object=toric/p2-anticanonical-polar}` | `Reflexive anticanonical triangle for P^2 and its polar.` |
 
 | Poset data | Written by | Description |
 | --- | --- | --- |

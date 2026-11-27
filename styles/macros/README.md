@@ -74,9 +74,7 @@ glyphs. A suggestion requires the author to select the intended meaning.
 **Examples:**
 ```latex
 \makeatletter
-\newcommand{\superimpose}[2]{%
-  {\ooalign{$#1$\cr\hfil$#2$\hfil\cr}}%
-}
+\newcommand{\superimpose}[2]{{\ooalign{$#1$\cr\hfil$#2$\hfil\cr}}}
 \makeatother
 ```
 
@@ -129,10 +127,10 @@ Public construction macros are therefore atomic: they take all semantic operands
 arguments and render the whole object. They are not aliases for a single symbol which
 expects neighboring TeX to complete the expression.
 
-Canonical example:
+Canonical example, which renders $X \times_S Y$:
 
 ```latex
-\fiberprod{X}{S}{Y} % X \times_S Y
+\fiberprod{X}{S}{Y}
 ```
 
 A definition such as `\fiberprod{S} -> \times_S` is invalid even if it can be used
@@ -143,6 +141,137 @@ to be audited from authored call sites before their signatures are changed.
 
 Generated MathJax JSON/JS/HTML files are projections of this canonical API. Never edit
 or independently override their macro semantics.
+
+## The MathJax projection
+
+- `mathjax-sources.txt` names the files that feed MathJax. The generator
+  (`bin/generate-mathjax-config.py`) and the bundled extractor of the site read
+  the same manifest, so the two consumers agree.
+- The generator writes `templates/css/mathjax-macros.{json,mjs,ts,html}`,
+  `templates/css/math-macros.{html,md}` and the one `macros: {...},` line of
+  `templates/mathjax-config.html` and `templates/pandoc_revealjs_template.html`.
+  Do not edit these outputs; run `just generate-math-macros`. A template with no
+  such line or with more than one stops the generator.
+- **The generator projects each definition or stops.** It parses each file
+  of the manifest with pylatexenc and gives MathJax the LaTeX meaning of:
+  - `\newcommand`, `\renewcommand`, `\providecommand`, with an optional
+    default (`\newcommand{\x}[2][d]{...}` gives `["...", 2, "d"]`);
+  - `\def` with the parameter text `#1#2...#n` and nothing else;
+  - `\DeclareMathOperator` (`\operatorname`) and its star form
+    (`\operatorname*`);
+  - `\let\x\relax`, which defines nothing.
+
+  Each other definition (`\gdef`, `\edef`, `\xdef`, another `\let`, a `\def`
+  with a delimited parameter text, `\DeclareRobustCommand`, the xparse
+  commands, `\DeclarePairedDelimiter`, `\DeclarePairedDelimiterX`, `\DeclareMathSymbol`,
+  `\mathchardef`, `\chardef`) stops the generator with its file, its line
+  and its name. A definition between `\makeatletter` and `\makeatother`
+  can have `@` in its name.
+- `bin/generate-readme-reference.py` lists the definitions of each macro
+  file with the same parser, also of the files outside the manifest.
+- A tier 1 or tier 2 expansion uses only commands that MathJax defines with
+  the packages that the configuration loads: the default set, `mathtools`,
+  `centernot` and `stmaryrd` (`templates/js/mathjax-stmaryrd.js`: `\llbracket`,
+  `\rrbracket`, `\mapsfrom`, `\lightning`). MathJax shows an unknown command in
+  red and raises no error, so `tests/test-mathjax-macros.ts` typesets each macro
+  and fails on each such command.
+- `templates/css/mathjax-macros.html` is the include for a host that loads
+  MathJax itself (Quarto). The host loads MathJax 4 and registers
+  `templates/js/mathjax-stmaryrd.js` before typesetting; without it `\fps`
+  does not render.
+
+## Rules of particular definitions
+
+- **One macro per meaning.** Letters with several meanings get one macro for
+  each meaning, so each meaning keeps one display choice. The same holds for
+  the macros that display as a pair of bars.
+- **A native command keeps its definition**, except for the overrides of
+  the section "Overrides". The tree does not redefine
+  `\boldsymbol` (bm.sty makes it `\bm` in LaTeX; MathJax renders its own),
+  `\det`, `\mod` (amsmath and MathJax: `\mod{m}`, one argument) or `\mid`
+  (`\st` is the big-bar "such that"). A `tex.macros` entry for such a
+  command would replace the native one; the generator test asserts that
+  the projection has none.
+- **`\qed`** is the command of amsthm. Tier 3 sets its symbol,
+  `\qedsymbol`, to `\blacksquare` in `\ensuremath`, as amsthm sets the
+  symbol in text mode. In math mode amsthm gives `\quad\qedsymbol`
+  (`\mathqed`). MathJax has no `\qed`; the generator's shim gives
+  `\quad\blacksquare`.
+- **`\coloneqq`** is `\vcentcolon\mathrel{\mkern-1.2mu}=` in mathtools.
+  MathJax mathtools has a `\coloneqq` of its own (one `:=` relation), and no
+  `\vcentcolon`. The generator's shims give `\coloneqq` the definition of
+  mathtools and `\vcentcolon` the colon of MathJax mathtools that is
+  centred on the math axis (`\vcentercolon`). A `\mathop` round a colon,
+  as mathtools centres it in TeX, does not centre it in MathJax.
+- **Each delimiter grows with its content.** A macro that puts delimiters
+  round an argument uses `\left` and `\right`: `\qty{X}` is
+  `\left( X \right)`, `\ceiling{X}` is `\left\lceil X \right\rceil`, and the
+  index of `\rising` and `\falling` is a `\qty`. A
+  `\DeclarePairedDelimiter` of mathtools has fixed size without a star, so
+  the generator refuses it.
+- **The shims are tested against the PDF.**
+  `tests/test-mathjax-generator.py` gives each shim, each delimiter macro and
+  each macro that uses `\qty` with its LaTeX meaning to pdflatex and to
+  MathJax, and requires the same page in each engine.
+- **`\fls`** builds the Laurent series delimiter: no font has a stretchy double
+  parenthesis, so each outer parenthesis is a `\left` delimiter sized to a
+  `\vphantom` of the argument, and a 5mu kern overlaps the pair.
+- **`\fiberprod{X}{S}{Y}`** is the semantic constructor of $X \times_S Y$.
+  `\fiberproduct` is the low-level glyph helper of older sources.
+- `\mappingclassgroup{X}` is the complete object $\operatorname{MCG}(X)$;
+  the opposite and unary operations take the object that they act on.
+- `\RN` and `\RM` use the TeX primitive `\romannumeral`, so they are tier 3.
+  `\envlist` pulls a list up to the line of the environment heading before it.
+
+## Overrides
+
+Tier 3 loads after tier 2 and redefines some tier 2 macros with a
+LaTeX-only form: the double cosets (`\dcoset`, `\dcosetl`, `\dcosetr`,
+`\leftquotient`: `\scalebox` in LaTeX, natural-size `\diagdown`/`\diagup` in
+MathJax), `\gitquot` (`\mkern` in LaTeX) and `\righttriplearrows` (a TikZ
+drawing in LaTeX, a `\substack` of three arrows in MathJax).
+
+The tree also overrides native commands of LaTeX, its packages and
+MathJax 4. Each name is one of the most-used names of the authoring
+language, so the tree keeps it (#26, #27). The column "Overrides in" names
+each renderer whose native command the macro replaces.
+
+| Command | Overrides in | Native meaning | Macro meaning | Expansion |
+| --- | --- | --- | --- | --- |
+| `\AA` | LaTeX, MathJax | Å, a text command of LaTeX; MathJax gives Å (U+212B) in math | affine space | `{\mathbf{A}}` |
+| `\SS` | LaTeX | "SS", the capital of ß, a text command of LaTeX | sphere, as `\sphere` | `{\mathbb{S}}` |
+| `\ae` | LaTeX | the æ ligature, a text command of LaTeX | "almost everywhere" | `{ \text{a.e.} }` |
+| `\vector` | LaTeX | `\vector(x,y){l}`, the arrow of the `picture` environment of LaTeX | a vector | `\vector{v}` gives `\mathbf{v}` |
+| `\hyp` | LaTeX | the breakable hyphen of hyphenat, which dzg-unified loads | the operator "hyp" | `{\operatorname{hyp}}` |
+| `\U` | MathJax | `\U{hex}`, the Unicode character of the code point `hex`; LaTeX has no `\U` | the operator "U" | `{\operatorname{U}}` |
+| `\Bbb` | MathJax | `\mathbb`; amsfonts gives the same `\Bbb` in LaTeX | `\mathbb` | `\mathbb` |
+
+- A document that loads the tree does not have the native command: no Å
+  or æ from `\AA` or `\ae`, no "SS" from `\SS`, no `picture` arrow, no
+  breakable hyphen from `\hyp`. Write the character itself (Å, æ), or use
+  another command for the arrow or the hyphen.
+- In math, the PDF and MathJax agree on each row: the projection has the
+  expansion of the table, so MathJax uses it in place of its own `\AA`,
+  `\U` and `\Bbb`, and LaTeX has no math meaning for `\SS`, `\ae`,
+  `\vector` and `\hyp`. Without its entry, `\U` in MathJax takes the next
+  group as a code point: `\U{0041}` gives "A" where the PDF gives the
+  operator U and the group 0041.
+- `\Bbb` changes no MathJax output: MathJax gives the same MathML for
+  `\Bbb{R}`, `\Bbb R`, `\Bbb{ZQ}` and `\Bbb{R}^n_{+}` with and without the
+  entry, and in LaTeX `\providecommand` keeps the `\Bbb` of amsfonts. The
+  macro stays because `templates/css/math-macros.md` is made from the same
+  tree: texmath, which converts the math of each other Pandoc writer, has
+  no `\Bbb`, and without the definition Pandoc keeps the TeX of `\Bbb{R}`
+  in place of the double-struck R.
+- `tests/test-mathjax-generator.py` reads the first two columns of this
+  table. It finds each macro of the projection that changes the meaning of
+  a command that the document has where dzg-macros loads (amsart,
+  dzg-unified), and each macro of the projection whose name MathJax 4 of
+  `node_modules` defines with the configuration of the preview template
+  (`tests/mathjax-native-commands.ts`). For each renderer it fails when
+  that set and the rows that name the renderer differ. A new override of a
+  native command therefore fails the test until a row of this table
+  declares it.
 
 ## Adding New Macros
 
@@ -164,9 +293,9 @@ Is it domain-specific? → categories.tex, spectral.tex, or tikz.tex
    - Category theory: `categories.tex`
    - Spectral sequences: `spectral.tex`
    - TikZ content: `tikz.tex`
-3. **Organize within file:**
-   - Alphabetical by command name, OR
-   - Grouped by topic with clear section comments
+3. **Organize within file:** group by topic, then sort by command name. The
+   macro files hold no TeX comments; a reason for a definition goes in
+   "Rules of particular definitions" below.
 4. **MathJax compatibility:**
    - If MathJax-safe, it auto-loads in Obsidian on reload
    - The generated MathJax config reads `tier1-mathjax-simple.tex`, `tier2-mathjax-args.tex`, `categories.tex`, and `spectral.tex`
