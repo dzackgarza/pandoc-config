@@ -19,6 +19,7 @@ export TEXINPUTS := ".:" + home_dir() + "/.pandoc/styles//:" + home_dir() + "/.p
 
 [doc("Compile a Markdown file to a PDF in a sandbox, show it in zathura and compile it again at each change")]
 [script("bash")]
+[private]
 preview file format="pdf" template="research_draft.tex":
   set -euo pipefail
   cd "{{invocation_directory()}}"
@@ -77,6 +78,7 @@ preview file format="pdf" template="research_draft.tex":
 
 [doc("Format Markdown files with one sentence per line (prettier)")]
 [script("bash")]
+[private]
 format-md *targets:
   set -euo pipefail
   ROOT="{{invocation_directory()}}"
@@ -122,6 +124,7 @@ format-md *targets:
 
 [doc("Format Markdown files with flowmark (semantic line breaks, Pandoc structure)")]
 [script("bash")]
+[private]
 format-markdown *files:
   set -euo pipefail
   for f in {{files}}; do
@@ -130,12 +133,14 @@ format-markdown *files:
 
 [doc("Render TikZ figures to SVG+PDF via templates/standalone-tikz.tex; no argument renders all, a path or figure name renders one (add --force to skip the cache)")]
 [script("bash")]
+[private]
 render-figures *args:
   set -euo pipefail
   uv run "$HOME/.pandoc/bin/render_figures.py" {{args}}
 
 [doc("Compile a LaTeX file to a PDF with latexmk and the global bibliography")]
 [script("bash")]
+[private]
 compile-tex main_file="main.tex" output_name="paper" bib_source=GLOBAL_BIB_SOURCE build_dir=BUILD_DIR_TEX:
   set -euo pipefail
   ROOT="{{invocation_directory()}}"
@@ -155,11 +160,13 @@ compile-tex main_file="main.tex" output_name="paper" bib_source=GLOBAL_BIB_SOURC
   cp "$ROOT/{{build_dir}}/${FILE%.tex}.pdf" "$ROOT/{{output_name}}-$(date +%d-%m-%y).pdf"
 
 [doc("Compile a Pandoc Markdown file to a PDF through a LaTeX template and latexmk")]
+[private]
 compile-pandoc input_file="main.md" output_name="output" template=DEFAULT_TEMPLATE bib_source=PROJECT_BIB_SOURCE build_dir=BUILD_DIR_PANDOC: (_compile-pandoc-tex CROSSREF_MODE template bib_source build_dir input_file) (_compile-pandoc-latexmk output_name build_dir)
 
 [positional-arguments]
 [doc("Compile ordered Pandoc Markdown files to one PDF; a template of '' or '-' is the default template")]
 [script("bash")]
+[private]
 compile-pandoc-project output_name template +input_files:
   set -euo pipefail
   cd "{{invocation_directory()}}"
@@ -175,6 +182,7 @@ HTML_MATHJAX_URL := "https://cdn.jsdelivr.net/npm/mathjax@4.0.0/tex-chtml.js"
 [positional-arguments]
 [doc("Compile a Pandoc note to standalone HTML with MathJax and inline TikZ SVG; a failed build keeps the previous output_file")]
 [script("bash")]
+[private]
 compile-html input_file output_file bib_source=PROJECT_BIB_SOURCE:
   set -euo pipefail
   cd "{{invocation_directory()}}"
@@ -338,6 +346,7 @@ _compile-pandoc-latexmk output_name build_dir:
 
 [doc("Download and extract an arXiv tarball")]
 [script("bash")]
+[private]
 download-arxiv arxiv_id dir:
   set -euo pipefail
   ROOT="{{invocation_directory()}}"
@@ -346,6 +355,7 @@ download-arxiv arxiv_id dir:
 
 [doc("Compile a reference LaTeX file to Markdown (Modern extraction pipeline)")]
 [script("bash")]
+[private]
 extract-ref dir file="main":
   set -euo pipefail
   ROOT="{{invocation_directory()}}"
@@ -364,6 +374,7 @@ extract-ref dir file="main":
 
 [doc("Clean build artifacts")]
 [script("bash")]
+[private]
 clean build_dir_pandoc=BUILD_DIR_PANDOC build_dir_tex=BUILD_DIR_TEX:
   set -euo pipefail
   ROOT="{{invocation_directory()}}"
@@ -407,6 +418,7 @@ clean build_dir_pandoc=BUILD_DIR_PANDOC build_dir_tex=BUILD_DIR_TEX:
 
 [doc("Clean all build artifacts from reference directories")]
 [script("bash")]
+[private]
 clean-refs:
   set -euo pipefail
   ROOT="{{invocation_directory()}}"
@@ -470,6 +482,7 @@ _test-posets:
 
 [doc("Cut the next semantic release of main: version from the conventional commits (git-cliff), CHANGELOG.md, an annotated tag, a GitHub release")]
 [script("bash")]
+[private]
 release:
   set -euo pipefail
   cd "{{source_directory()}}"
@@ -498,10 +511,12 @@ release:
 
 [positional-arguments]
 [doc("List the downstream sites whose known-good marker lags this checkout, with the changes since each marker (default: the sites of downstream-sites.txt)")]
+[private]
 staleness-report *sites:
   @uv run --quiet "{{source_directory()}}/bin/staleness-report.py" --repository "{{source_directory()}}" --registry "{{source_directory()}}/downstream-sites.txt" "$@"
 
 [doc("Regenerate the reference section of README.md (every macro, environment and figure object)")]
+[private]
 readme-reference:
   uv run "{{source_directory()}}/bin/generate-readme-reference.py"
 
@@ -530,9 +545,11 @@ _test-plain-clone:
   bash "{{source_directory()}}/tests/test-plain-clone.sh"
 
 [doc("Regenerate the README reference, then run all tests (macros, templates, tikz compilation, filter, poset layout)")]
+[private]
 test: readme-reference _test-mathjax-generator _test-macros _test-mathjax-macros _test-templates _test-tikz _test-tikz-filter _test-tikz-paths _test-lamport-proof _test-wikilinks _test-math-delimiters _test-posets _test-compile-pandoc _test-compile-html _test-hide-solutions _test-stripmacros _test-theorem-tables _test-plain-clone _test-staleness-report
 
 [doc("Run the fast commit check; the commit hook runs this")]
+[private]
 test-commit: _check-generated-macros _check-figure-preambles
     @just -f ~/ai-review-ci/justfiles/python.just -d . test-commit
 
@@ -549,13 +566,16 @@ _check-generated-macros:
   git -C "{{source_directory()}}" diff --exit-code -- templates/css templates/mathjax-config.html templates/pandoc_revealjs_template.html
 
 [doc("CI gate: the full suite, same as test")]
+[private]
 test-ci: test
 
 [doc("Run the fast push check; the push hook runs this")]
+[private]
 test-push:
     @just -f ~/ai-review-ci/justfiles/python.just -d . test-push
 
 [doc("Test theorem references across ordered inputs, the byte stability of the attribute theorem path, and that each emitted theorem environment is defined")]
+[private]
 test-references:
   bash "{{source_directory()}}/tests/test-project-references.sh"
 
@@ -592,10 +612,12 @@ _test-staleness-report:
   uv run "{{source_directory()}}/tests/test-staleness-report.py"
 
 [doc("Generate every MathJax projection from the canonical macro manifest")]
+[private]
 generate-math-macros:
   uv run --project "{{source_directory()}}" "{{source_directory()}}/bin/generate-mathjax-config.py"
 
 [doc("Alias of generate-math-macros")]
+[private]
 generate-math-macros-legacy: generate-math-macros
 
 [doc("Test that the standalone LaTeX templates compile")]
