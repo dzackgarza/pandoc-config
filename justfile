@@ -12,6 +12,8 @@ PROJECT_BUILD_DIR := env_var_or_default("PANDOC_BUILD_DIR", BUILD_DIR_PANDOC)
 
 CROSSREF_MODE := env_var_or_default("PANDOC_CROSSREF", "crossref")
 
+PANDOC_WRITER := env_var_or_default("PANDOC_WRITER", "latex")
+
 TOP_LEVEL_DIVISION := env_var_or_default("PANDOC_TOP_LEVEL_DIVISION", "default")
 
 export PANDOC_DIR := home_dir() / ".pandoc"
@@ -302,6 +304,7 @@ _compile-pandoc-tex crossref_mode template bib_source build_dir +input_files:
   done
 
   pandoc "${@:5}" \
+      --to="{{PANDOC_WRITER}}" \
       --from=markdown+tex_math_single_backslash+wikilinks_title_after_pipe \
       --lua-filter="{{source_directory()}}/filters/wikilinks.lua" \
       --lua-filter="{{source_directory()}}/filters/include.lua" \
@@ -326,6 +329,7 @@ _compile-pandoc-latexmk output_name build_dir:
   cd "$ROOT"
   cd "{{build_dir}}"
   export BIBINPUTS=".:$ROOT:${BIBINPUTS:-}"
+  export TEXINPUTS=".:$ROOT:${TEXINPUTS:-}"
   LATEXMK_RC=0
   latexmk -pdf -interaction=nonstopmode -f -gg output.tex || LATEXMK_RC=$?
   if [ ! -f output.pdf ]; then
