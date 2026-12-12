@@ -1117,6 +1117,64 @@ DELIMITER_CASES = {
     "\\falling{x}{\\frac ab}": "\\left(x\\right)_{\\left(\\frac ab\\right)}",
 }
 
+DIRECT_DELIMITER_BODIES = {
+    **dict.fromkeys(
+        (
+            "abs cardinality determinant elementorder subgroupindex setmeasure "
+            "totalvariation multiindexsize lengthof linearsystem realization "
+            "gradeddegree underlyingspace operatorabs divisorsupport partitionmesh"
+        ).split(),
+        r"{\left\lvert {#1} \right\rvert}",
+    ),
+    **dict.fromkeys(("entrymatrix", "norm"), r"{\left\lVert {#1} \right\rVert}"),
+    "disc": r"{\operatorname{disc}\left( {#1} \right)}",
+    "normm": r"{\left\lVert \left\lVert {#1} \right\rVert\right\rVert}",
+    "pnorm": r"{\left\lVert {#1} \right\rVert}_{#2}",
+    "adjoin": r"{\left[ \scriptstyle {#1} \right]}",
+    **dict.fromkeys(("polynomialring", "htyclass"), r"{\left[ {#1} \right]}"),
+    "bracket": r"\left\langle #1 \right\rangle",
+    "generators": r"\left\langle{#1}\right\rangle",
+    **dict.fromkeys(("sqgens", "freeon"), r"\left[ {#1} \right]"),
+    "ceiling": r"{\left\lceil #1 \right\rceil}",
+    "floor": r"{\left\lfloor #1 \right\rfloor}",
+    "fps": r"{\left\llbracket #1 \right\rrbracket}",
+    "functionfield": r"{\left( {#1} \right)}",
+    "mappingclassgroup": r"{\MCG \left( {#1} \right)}",
+    "inner": r"{\left\langle {#1},~{#2} \right\rangle}",
+    "invert": r"{\left[ {\scriptstyle \frac{1}{#1}} \right]}",
+    "localize": r"\left[ {\scriptstyle \inverseof{#1}} \right]",
+    "primelocalize": r"\left[ {\scriptstyle \inverseof{\left( {#1}^c \right)}} \right]",
+    "fls": (
+        r"{\mathopen{\left(\vphantom{#1}\right.}\mkern-5mu"
+        r"\left( #1 \right)\mkern-5mu\mathclose{\left.\vphantom{#1}\right)}}"
+    ),
+    "poisbrack": r"{\left\{ {#1},~{#2} \right\}}",
+    "jacobsonrad": r"{J \left( {#1} \right)}",
+    "sheafify": r"\left( #1 \right)^{\scriptscriptstyle \mathrm{sh}}",
+    "skel": r"{{}^{\left( #1 \right)}}",
+    "transp": r"{\, {}^{t}{\left( #1 \right)}}",
+    "shift": r"{\Sigma^{\scriptstyle\left[ #2 \right]} #1}",
+    **dict.fromkeys(("freezmod", "zadjoin"), r"\ZZ\left[ {#1} \right]"),
+    **dict.fromkeys(("evaluated", "restricted"), r"{\left. {#1} \right\rvert}"),
+    "restrictionof": r"{\left.{{#1}} \right|_{{#2}}}",
+    "theset": r"\left\{{#1}\right\}",
+    "thevector": r"{\left[ {#1} \right]}",
+    "mltext": r"\left\{\begin{array}{c}#1\end{array}\right\}",
+    "multinomial": r"\left(\!\!{#1}\!\!\right)",
+    "realpart": r"{\mathcal{Re}\left( {#1} \right)}",
+    "qsymb": r"{\left( {#1} \over {#2} \right)}",
+    "kx": r"k\left[ x_1, \cdots, x_{#1} \right]",
+    "integerpart": r"\left[ {#1}\right]",
+    "nerve": r"{\mathcal{N}\left( {#1} \right)}",
+    "multichoose": r"{\left(\kern-.3em\left(\genfrac{}{}{0pt}{}{#1}{#2}\right)\kern-.3em\right)}",
+    "qty": r"\left( #1 \right)",
+    **dict.fromkeys(("intvl", "bqty"), r"\left[ #1 \right]"),
+    "Bqty": r"\left\{ #1 \right\}",
+    "bimods": r"\left( {#1}, {#2} \right)\dash\mathsf{biMod}",
+    "inftycatn": r"{\underset{\left( \infty, {#1} \right)}{\Cat}}",
+}
+TALL_DELIMITER_ARGUMENT = r"\dfrac{a}{\dfrac{b}{c}}"
+
 SHIM_CASES = {
     "\\coloneqq": "\\vcentcolon\\mathrel{\\mkern-1.2mu}=",
     "\\qed": "\\quad\\blacksquare",
@@ -1203,43 +1261,75 @@ def test_mathjax_typesets_each_delimiter_and_shim_as_pdflatex() -> None:
     generator, the call and its LaTeX meaning give the same pdflatex page, and
     the call with the macros of the preview template gives the same MathJax
     page as that meaning."""
+    macros = generated_macros()
+    direct_names = {
+        name
+        for name, value in macros.items()
+        if r"\left" in (value if isinstance(value, str) else value[0])
+        and r"\right" in (value if isinstance(value, str) else value[0])
+    }
+    if direct_names != DIRECT_DELIMITER_BODIES.keys():
+        fail(
+            "direct delimiter fixture coverage",
+            f"missing: {sorted(direct_names - DIRECT_DELIMITER_BODIES.keys())}; "
+            f"no longer growing: {sorted(DIRECT_DELIMITER_BODIES.keys() - direct_names)}",
+        )
+    else:
+        check(f"all {len(direct_names)} directly growing delimiter macros have fixtures")
+
     cases = {
         **QTY_CASES,
         **DELIMITER_CASES,
         **SHIM_CASES,
-        **qty_macro_cases(generated_macros()),
+        **qty_macro_cases(macros),
     }
-    calls, meanings = list(cases), list(cases.values())
+    fixed_cases: dict[str, str] = {}
+    for name, body in DIRECT_DELIMITER_BODIES.items():
+        count = max(int(n) for n in re.findall(r"#([1-9])", body))
+        for slots in [*({n} for n in range(count)), set(range(count))]:
+            args = [TALL_DELIMITER_ARGUMENT if n in slots else "x" for n in range(count)]
+            call = "\\" + name + "".join(f"{{{arg}}}" for arg in args)
+            meaning = body
+            for number, arg in enumerate(args, start=1):
+                meaning = meaning.replace(f"#{number}", arg)
+            cases[call] = meaning
+            if len(slots) == count:
+                if name == "qsymb":
+                    fixed_cases[call] = rf"{{( \frac{{{args[0]}}}{{{args[1]}}} )}}"
+                else:
+                    fixed = re.sub(r"\\(?:left|right)\s*\.", "", meaning)
+                    fixed_cases[call] = re.sub(r"\\(?:left|right)\b\s*", "", fixed)
+
+    formulas = list(dict.fromkeys([*cases, *cases.values(), *fixed_cases.values()]))
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
         (tmp_dir / "latex").mkdir()
         (tmp_dir / "mathjax").mkdir()
-        mathjax = mathjax_pages(calls + meanings, tmp_dir / "mathjax")
+        mathjax = mathjax_pages(formulas, tmp_dir / "mathjax")
         if isinstance(mathjax, str):
             fail("MathJax pages of the delimiters and shims", mathjax[-2000:])
             return
-        latex = pdflatex_pages(calls + meanings, tmp_dir / "latex")
+        latex = pdflatex_pages(formulas, tmp_dir / "latex")
     if isinstance(latex, str):
         fail("pdflatex pages of the delimiters and shims", latex[-2000:])
         return
-    count = len(calls)
-    if len(latex) != 2 * count:
-        fail(
-            "pdflatex pages of the delimiters and shims",
-            f"{len(latex)} pages for {2 * count} formulas",
-        )
-        return
-    for index, (call, meaning) in enumerate(cases.items()):
-        if latex[index] == latex[count + index]:
-            check(f"{call} and {meaning} give the same pdflatex page")
-        else:
-            fail(
-                f"{call} and {meaning} give the same pdflatex page", "the pages differ"
-            )
-        if mathjax[index] == mathjax[count + index]:
-            check(f"{call} and {meaning} give the same MathJax page")
-        else:
-            fail(f"{call} and {meaning} give the same MathJax page", "the pages differ")
+    for engine, pages in (("pdflatex", latex), ("MathJax", mathjax)):
+        if len(pages) != len(formulas):
+            fail(f"{engine} delimiter pages", f"{len(pages)} pages for {len(formulas)} formulas")
+            continue
+        rendered = dict(zip(formulas, pages, strict=True))
+        for call, meaning in cases.items():
+            label = f"{call} and {meaning} give the same {engine} page"
+            if rendered[call] == rendered[meaning]:
+                check(label)
+            else:
+                fail(label, "the pages differ")
+            if call in fixed_cases:
+                label = f"{call} rejects fixed-size delimiters in {engine}"
+                if rendered[meaning] != rendered[fixed_cases[call]]:
+                    check(label)
+                else:
+                    fail(label, "the growing and fixed-size pages are identical")
 
 
 def main() -> None:
