@@ -669,7 +669,7 @@ _ci-setup:
   #!/usr/bin/env bash
   set -euo pipefail
   sudo apt-get update
-  sudo apt-get install -y pdf2svg librsvg2-bin
+  sudo apt-get install -y pdf2svg librsvg2-bin poppler-utils
   uv sync
   if [[ "$(pandoc --version | head -n 1)" != "pandoc 3.11" ]]; then
     curl --fail --silent --show-error --location --output /tmp/pandoc-3.11.deb https://github.com/jgm/pandoc/releases/download/3.11/pandoc-3.11-1-amd64.deb
