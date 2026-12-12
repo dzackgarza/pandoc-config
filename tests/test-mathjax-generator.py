@@ -1005,6 +1005,8 @@ QTY_CASES = {
 DELIMITER_CASES = {
     "\\ceiling{\\frac ab}": "{\\left\\lceil\\frac ab\\right\\rceil}",
     "\\intvl{\\frac ab}": "\\left[\\frac ab\\right]",
+    "\\bqty{\\frac ab}": "\\left[\\frac ab\\right]",
+    "\\Bqty{\\frac ab}": "\\left\\{\\frac ab\\right\\}",
     "\\rising{x}{\\frac ab}": "\\left(x\\right)^{\\left(\\frac ab\\right)}",
     "\\falling{x}{\\frac ab}": "\\left(x\\right)_{\\left(\\frac ab\\right)}",
 }

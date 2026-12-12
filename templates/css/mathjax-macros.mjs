@@ -1312,6 +1312,8 @@ export const macros = {
   "multichoose": ["{\\left(\\kern-.3em\\left(\\genfrac{}{}{0pt}{}{#1}{#2}\\right)\\kern-.3em\\right)}", 2],
   "qty": ["\\left( #1 \\right)", 1],
   "intvl": ["\\left[ #1 \\right]", 1],
+  "bqty": ["\\left[ #1 \\right]", 1],
+  "Bqty": ["\\left\\{ #1 \\right\\}", 1],
   "bdlattice": ["\\overline{#1}_{ #2  }", 2],
   "perpin": ["#2^{\\perp_{#1}}", 2],
   "signature": ["\\operatorname{sign}\\qty{#1}", 1],
