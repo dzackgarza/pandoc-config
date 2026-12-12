@@ -671,9 +671,9 @@ _ci-setup:
   sudo apt-get update
   sudo apt-get install -y pdf2svg librsvg2-bin
   uv sync
-  if [[ "$(pandoc --version | head -n 1)" != "pandoc 3.1.11.1" ]]; then
-    curl --fail --silent --show-error --location --output /tmp/pandoc-3.1.11.1.deb https://github.com/jgm/pandoc/releases/download/3.1.11.1/pandoc-3.1.11.1-1-amd64.deb
-    sudo dpkg --install /tmp/pandoc-3.1.11.1.deb
+  if [[ "$(pandoc --version | head -n 1)" != "pandoc 3.11" ]]; then
+    curl --fail --silent --show-error --location --output /tmp/pandoc-3.11.deb https://github.com/jgm/pandoc/releases/download/3.11/pandoc-3.11-1-amd64.deb
+    sudo dpkg --install /tmp/pandoc-3.11.deb
   fi
   pandoc --version | head -n 1
   if ! command -v bun >/dev/null 2>&1; then
