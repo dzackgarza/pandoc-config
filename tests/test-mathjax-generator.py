@@ -914,6 +914,113 @@ def test_optional_default_reaches_each_projection() -> None:
         )
 
 
+SEMANTIC_DECLARATIONS = r"""
+\renewcommand{\AA}{{\mathbf{A}}}
+\renewcommand{\vector}[1]{\mathbf{#1}}
+\renewcommand{\qedsymbol}{\ensuremath{\blacksquare}}
+\DeclareMathOperator*{\limfoo}{limfoo}
+\newcommand{\foo}{A}
+\providecommand{\foo}{B}
+\newcommand{\dependent}{\foo}
+\newcommand{\renewed}{A}
+\renewcommand{\renewed}{B}
+\newcommand{\optional}[1][{a[b]}]{#1}
+\newcommand{\defaultdep}{D}
+\newcommand{\optionaldep}[1][\defaultdep]{#1}
+\newcommand{\leftdelim}{\lvert}
+\newcommand{\rightdelim}{\rvert}
+\DeclarePairedDelimiter{\pair}{\leftdelim}{\rightdelim}
+\newcommand{\bqty}[1]{\left[ #1 \right]}
+\newcommand{\Bqty}[1]{\left\{ #1 \right\}}
+\newcommand{\fps}[1]{\left\llbracket #1 \right\rrbracket}
+"""
+
+
+def projection_json(source: str) -> tuple[int, dict | None, dict | None]:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp)
+        macros = project / "styles" / "macros"
+        macros.mkdir(parents=True)
+        (project / "bin").mkdir()
+        (project / "bin" / "generate-mathjax-config.py").write_text(
+            GENERATOR.read_text()
+        )
+        (macros / "mathjax-sources.txt").write_text("semantic.tex\n")
+        (macros / "semantic.tex").write_text(source)
+        out = project / "out"
+        completed = subprocess.run(
+            [
+                sys.executable,
+                str(project / "bin" / "generate-mathjax-config.py"),
+                "--out-dir",
+                str(out),
+            ],
+            cwd=project,
+            capture_output=True,
+            text=True,
+        )
+        return (
+            completed.returncode,
+            json.loads((out / "mathjax-macros.json").read_text())
+            if (out / "mathjax-macros.json").is_file()
+            else None,
+            json.loads((out / "mathjax-paired-delimiters.json").read_text())
+            if (out / "mathjax-paired-delimiters.json").is_file()
+            else None,
+        )
+
+
+def test_effective_declarations_and_native_delimiters() -> None:
+    expected = {
+        "AA": "{\\mathbf{A}}",
+        "vector": ["\\mathbf{#1}", 1],
+        "qedsymbol": "\\ensuremath{\\blacksquare}",
+        "limfoo": "\\operatorname*{limfoo}",
+        "foo": "A",
+        "dependent": "\\foo",
+        "renewed": "B",
+        "optional": ["#1", 1, "{a[b]}"],
+        "defaultdep": "D",
+        "optionaldep": ["#1", 1, "\\defaultdep"],
+        "leftdelim": "\\lvert",
+        "rightdelim": "\\rvert",
+        "bqty": ["\\left[ #1 \\right]", 1],
+        "Bqty": ["\\left\\{ #1 \\right\\}", 1],
+        "fps": ["{\\left\\llbracket #1 \\right\\rrbracket}", 1],
+    }
+    code, actual, pairs = projection_json(SEMANTIC_DECLARATIONS)
+    if code != 0:
+        fail("effective declarations and native delimiters project", f"exit {code}")
+        return
+    if actual != expected:
+        fail("effective declarations keep their meaning", repr(actual))
+        return
+    if pairs != {"pair": ["\\lvert", "\\rvert"]}:
+        fail("native paired delimiters resolve endpoint aliases", repr(pairs))
+        return
+    check(
+        "effective declarations and native delimiter endpoint aliases project faithfully"
+    )
+
+
+def test_invalid_renewals_and_incomplete_declarations_are_rejected() -> None:
+    for source in (
+        "\\renewcommand{\\genuinelyunknown}{B}",
+        "\\newcommand{\\foo}{A}\\newcommand{\\foo}{B}",
+    ):
+        code, _, _ = projection_json(source)
+        if code != 1:
+            fail("invalid declarations are rejected", f"{source!r} returns {code}")
+            return
+    code, _, _ = projection_json("\\newcommand{\\broken}{abc\n")
+    if code != 1:
+        fail("incomplete declarations are rejected", f"exit {code}")
+        return
+    check(
+        "invalid renewals, repeated new declarations and incomplete declarations are rejected"
+    )
+
+
 def test_a_definition_without_a_projection_stops_the_generator() -> None:
     module = generator_module()
     cases = {
@@ -921,7 +1028,6 @@ def test_a_definition_without_a_projection_stops_the_generator() -> None:
         "\\gdef\\global{x}": "\\global",
         "\\let\\copied\\alpha": "\\copied",
         "\\DeclareRobustCommand{\\robust}{x}": "\\robust",
-        "\\DeclarePairedDelimiter{\\pair}{(}{)}": "\\pair",
     }
     for source, name in cases.items():
         text = f"\\newcommand{{\\fine}}{{y}}\n\n{source}\n"
@@ -1156,6 +1262,8 @@ def main() -> None:
     test_readme_reference_lists_each_definition_of_the_macro_files()
     test_parameterised_definitions_reach_the_projection()
     test_optional_default_reaches_each_projection()
+    test_effective_declarations_and_native_delimiters()
+    test_invalid_renewals_and_incomplete_declarations_are_rejected()
     test_a_definition_without_a_projection_stops_the_generator()
     test_projection_typesets_as_the_latex_definition()
     test_mathjax_typesets_each_delimiter_and_shim_as_pdflatex()
