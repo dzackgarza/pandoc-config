@@ -462,6 +462,18 @@ just pandoc::preview notes.md pdf research_draft.tex
 | `clean` | remove build artifacts |
 | `test` | the full test suite |
 
+The PDF recipes use the `latex` writer by default.
+Set `PANDOC_WRITER=beamer` when selecting `research_beamer.tex`:
+
+```bash
+PANDOC_WRITER=beamer PANDOC_CROSSREF=no-crossref \
+  PANDOC_BIB_SOURCE="$HOME/.pandoc/bib/references.bib" \
+  just pandoc::compile-pandoc-project slides research_beamer.tex main.md
+```
+
+Set these environment variables on the invoking command; the module reads them when Just loads it.
+The LaTeX stage searches the calling project directory for relative inputs, including `figures/*.tikz`.
+
 **Templates** (`templates/`): `research_draft.tex` and `research_paper.tex`
 (amsart), `ams-article.tex`, `koma-article.tex`, `homework_template.tex`,
 `pandoc_problem_template.tex`, `beamer_template.latex`, HTML templates
@@ -571,7 +583,9 @@ pdflatex), the tikzcd filter, the Lamport-proof filter, the poset layout
 (`tests/test-stripmacros.sh`) and a captionless table inside a theorem
 environment through that recipe (`tests/test-theorem-tables.sh`, which fails
 on each TeX error in the log, as latexmk runs in force mode), and checks that
-the generated reference below is current. The commit hook runs it.
+the generated reference below is current. The commit hook runs `just test-commit`, which
+checks that no generated MathJax file was edited by hand, that figure files load only
+`dzg-tikz`, and the syntax of staged files; it does not run `just test`.
 
 <!-- BEGIN GENERATED REFERENCE: bin/generate-readme-reference.py -->
 

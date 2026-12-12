@@ -8,7 +8,10 @@
 
 \usepackage{hyperref}
 \hypersetup{colorlinks,citecolor=blue,linktocpage,hyperindex=true,backref=true}
-\newcommand\todoinline[1]{\todo[inline]{#1}}
+\newcommand\todoinline[1]{\todo{#1}}
+\IfPackageLoadedWithOptionsTF{todonotes}{disable}{}{
+  \geometry{paperwidth=9.5in,inner=1in,outer=2in,marginparsep=.15in,marginparwidth=1.65in}
+}
 
 \title{Research Draft}
 \date{\today}

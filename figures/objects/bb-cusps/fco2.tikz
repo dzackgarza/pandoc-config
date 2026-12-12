@@ -1,0 +1,21 @@
+\bbcusp{cusp0, minimum width=9mm}{-2}{0,-0.7}{\bblabel{0_2}{\eta_2}}{}{}{}
+\foreach \n/\y in {3/1.4, 4/0.0, 5/-1.4}
+  {\bbcusp{cusp0, minimum width=9mm}{-\n}{5.0,\y}{\bblabel{0_\n}{\eta_\n}}{}{}{}}
+\bbcusp{cusp1}{-245}{2.4,-0.7}{\Gamma(2)}{below}{245}{I_{2,4,5}}
+\foreach \n/\y/\grp/\lbl/\etalbl in {
+    34/2.5/{\Gamma_0(2)}/{34}/{I_{3,4}},
+    35a/1.5/{\Gamma_0(2)}/{35_a}/{I_{3,5}^{(a)}},
+    35b/0.5/{\Gamma_0(2)}/{35_b}/{I_{3,5}^{(b)}},
+    45/-0.5/{\Gamma_0(2)}/{45}/{I_{4,5}},
+    55a/-1.5/{\mathrm{SL}_2(\ZZ)}/{55_a}/{I_{5}^{(a)}},
+    55b/-2.5/{\mathrm{SL}_2(\ZZ)}/{55_b}/{I_{5}^{(b)}}}
+  {\bbcusp{cusp1}{-\n}{8.6,\y}{\grp}{right}{\lbl}{\etalbl}}
+\bbincidences{
+  -2/-245/2, -4/-245/2, -5/-245/2,
+  -3/-34/2, -4/-34/2,
+  -3/-35a/2, -5/-35a/2,
+  -3/-35b/2, -5/-35b/2,
+  -4/-45/2, -5/-45/2,
+  -5/-55a/2, -5/-55b/2}
+\bbbrace{4.3}{5.7}{-2.8}{(9,9,1)_1 = \langle 2 \rangle \oplus E_8(2)}
+\bbbrace{7.7}{9.5}{-2.8}{(7,7,1)_0 = A_1^{\oplus 7}}
