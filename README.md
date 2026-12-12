@@ -583,7 +583,9 @@ pdflatex), the tikzcd filter, the Lamport-proof filter, the poset layout
 (`tests/test-stripmacros.sh`) and a captionless table inside a theorem
 environment through that recipe (`tests/test-theorem-tables.sh`, which fails
 on each TeX error in the log, as latexmk runs in force mode), and checks that
-the generated reference below is current. The commit hook runs it.
+the generated reference below is current. The commit hook runs `just test-commit`, which
+checks that no generated MathJax file was edited by hand, that figure files load only
+`dzg-tikz`, and the syntax of staged files; it does not run `just test`.
 
 <!-- BEGIN GENERATED REFERENCE: bin/generate-readme-reference.py -->
 
