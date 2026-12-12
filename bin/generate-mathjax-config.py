@@ -18,6 +18,8 @@ MathJax 3 tex.macros format:
   - N-arg macros:     "MacroName": ["replacement with #1..#n", N]
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
@@ -52,6 +54,19 @@ class MacroDef(NamedTuple):
     arg_count: int
     body: str
     default: str | None = None
+    declaration: str = ""
+    origin: str = ""
+
+
+class PairedDelimiterDef(NamedTuple):
+    name: str
+    left: str
+    right: str
+    origin: str = ""
+    declaration: str = "DeclarePairedDelimiter"
+
+
+Declaration = MacroDef | PairedDelimiterDef
 
 
 class ProjectionError(Exception):
@@ -63,6 +78,18 @@ MATHJAX_SHIMS = (
     MacroDef("coloneqq", 0, r"\vcentcolon\mathrel{\mkern-1.2mu}="),
     MacroDef("qed", 0, r"\quad\blacksquare"),
 )
+
+MATHJAX3_COMPATIBILITY = (
+    MacroDef("bigast", 0, r"\mathop{\Large\ast}"),
+    MacroDef("contradiction", 0, r"\mathord{\unicode{x21AF}}"),
+    MacroDef("one", 0, r"{\unicode{x1D7D9}}"),
+    MacroDef("indic", 1, r"{\unicode{x1D7D9}}\left[#1\right]"),
+    MacroDef("mapsfrom", 0, r"\mathrel{\unicode{x21A4}}"),
+    MacroDef("fps", 1, r"{\unicode{x27E6} #1 \unicode{x27E7}}"),
+    MacroDef("envlist", 0, ""),
+)
+
+PREEXISTING_COMMANDS = frozenset({"AA", "SS", "ae", "vector", "qedsymbol"})
 
 _NEWCOMMANDS = ("newcommand", "renewcommand", "providecommand")
 _DEFINITION_MACROS = (
@@ -157,10 +184,13 @@ class _Source(NamedTuple):
     name: str
     walker: LatexWalker
 
-    def refuse(self, node: LatexNode, defined: str, cause: str) -> ProjectionError:
+    def location(self, node: LatexNode) -> str:
         line, _column = self.walker.pos_to_lineno_colno(node.pos)
+        return f"{self.name}:{line}"
+
+    def refuse(self, node: LatexNode, defined: str, cause: str) -> ProjectionError:
         named = defined.replace(_AT_LETTER, "@")
-        return ProjectionError(f"{self.name}:{line}: \\{named}: {cause}")
+        return ProjectionError(f"{self.location(node)}: \\{named}: {cause}")
 
 
 def _parameter_count(text: str) -> int | None:
@@ -193,10 +223,16 @@ def _def_definition(
     body = _group_text(siblings[index])
     if body is None:
         raise source.refuse(node, name, "the body is not a group")
-    return MacroDef(name=name, arg_count=arg_count, body=body), index + 1
+    return MacroDef(
+        name=name,
+        arg_count=arg_count,
+        body=body,
+        declaration="def",
+        origin=source.location(node),
+    ), index + 1
 
 
-def _definition(source: _Source, node: LatexMacroNode) -> MacroDef | None:
+def _definition(source: _Source, node: LatexMacroNode) -> Declaration | None:
     arguments = node.nodeargd.argnlist
     if node.macroname in _UNPROJECTED_DEFINITIONS:
         raise source.refuse(
@@ -213,12 +249,19 @@ def _definition(source: _Source, node: LatexMacroNode) -> MacroDef | None:
             node, name, "a \\let copy of another macro has no MathJax projection"
         )
     if node.macroname == "DeclarePairedDelimiter":
-        raise source.refuse(
-            node,
-            _defined_name(arguments[0]),
-            "a paired delimiter has fixed size without a star, and each delimiter "
-            "grows with its content: define it with \\left and \\right",
-        )
+        name_arg, left_arg, right_arg = arguments
+        name = _defined_name(name_arg)
+        if not name:
+            raise source.refuse(
+                node, name or node.macroname, "the definition has no name"
+            )
+        left = _group_text(left_arg)
+        right = _group_text(right_arg)
+        if left is None or right is None:
+            raise source.refuse(
+                node, name, "a paired delimiter endpoint is not a group"
+            )
+        return PairedDelimiterDef(name, left, right, source.location(node))
     if node.macroname in _NEWCOMMANDS:
         _star, name_arg, count_arg, default_arg, body_arg = arguments
         definition = MacroDef(
@@ -226,6 +269,8 @@ def _definition(source: _Source, node: LatexMacroNode) -> MacroDef | None:
             arg_count=_arg_count(count_arg),
             body=_group_text(body_arg),
             default=_optional_text(default_arg),
+            declaration=node.macroname,
+            origin=source.location(node),
         )
     else:
         star_arg, name_arg, body_arg = arguments
@@ -235,6 +280,8 @@ def _definition(source: _Source, node: LatexMacroNode) -> MacroDef | None:
             name=_defined_name(name_arg),
             arg_count=0,
             body=None if body is None else f"\\{operator}{{{body}}}",
+            declaration=node.macroname,
+            origin=source.location(node),
         )
     if not definition.name or definition.body is None:
         raise source.refuse(
@@ -245,8 +292,10 @@ def _definition(source: _Source, node: LatexMacroNode) -> MacroDef | None:
     return definition
 
 
-def _definitions_in(source: _Source, nodes: list[LatexNode | None]) -> list[MacroDef]:
-    macros: list[MacroDef] = []
+def _definitions_in(
+    source: _Source, nodes: list[LatexNode | None]
+) -> list[Declaration]:
+    macros: list[Declaration] = []
     index = 0
     while index < len(nodes):
         node = nodes[index]
@@ -268,7 +317,7 @@ def _definitions_in(source: _Source, nodes: list[LatexNode | None]) -> list[Macr
     return macros
 
 
-def parse_macros(content: str, source_name: str) -> list[MacroDef]:
+def parse_macros(content: str, source_name: str) -> list[Declaration]:
     """Parse each macro definition of a TeX source.
 
     A definition that has no MathJax form raises ProjectionError with the
@@ -285,7 +334,7 @@ def parse_macros(content: str, source_name: str) -> list[MacroDef]:
     )
     nodes, _pos, _len = walker.get_latex_nodes()
     return [
-        MacroDef(
+        (MacroDef if isinstance(macro, MacroDef) else PairedDelimiterDef)(
             *(
                 field.replace(_AT_LETTER, "@") if isinstance(field, str) else field
                 for field in macro
@@ -295,16 +344,86 @@ def parse_macros(content: str, source_name: str) -> list[MacroDef]:
     ]
 
 
-def _unique_macros(macros: list[MacroDef]) -> list[MacroDef]:
-    """Keep LaTeX-style first definitions when later aux files use providecommand."""
-    seen: set[str] = set()
-    unique: list[MacroDef] = []
+def _effective_declarations(macros: list[Declaration]) -> list[Declaration]:
+    effective: dict[str, Declaration] = {}
+    known = set(PREEXISTING_COMMANDS)
     for macro in macros:
-        if macro.name in seen:
+        if macro.declaration == "newcommand" and macro.name in known:
+            raise ProjectionError(
+                f"{macro.origin}: \\{macro.name}: newcommand would replace an existing command"
+            )
+        if macro.declaration == "renewcommand" and macro.name not in known:
+            raise ProjectionError(
+                f"{macro.origin}: \\{macro.name}: renewcommand targets an undefined command"
+            )
+        if macro.declaration == "providecommand" and macro.name in known:
             continue
-        seen.add(macro.name)
-        unique.append(macro)
-    return unique
+        effective[macro.name] = macro
+        known.add(macro.name)
+    return list(effective.values())
+
+
+def _delimiter_token(token: str, definitions: dict[str, Declaration]) -> str:
+    seen: set[str] = set()
+    while (name := token.removeprefix("\\")) in definitions:
+        if token in seen:
+            raise ProjectionError(f"paired-delimiter endpoint alias is cyclic: {token}")
+        seen.add(token)
+        definition = definitions[name]
+        if (
+            not isinstance(definition, MacroDef)
+            or definition.arg_count
+            or definition.default is not None
+        ):
+            raise ProjectionError(
+                f"paired-delimiter endpoint {token} must be a zero-argument alias"
+            )
+        token = definition.body.strip()
+        walker = LatexWalker(
+            token, latex_context=_LATEX_CONTEXT, tolerant_parsing=False
+        )
+        nodes, _pos, _len = walker.get_latex_nodes()
+        if len(nodes) == 1 and isinstance(nodes[0], LatexGroupNode):
+            token = _without_comments(nodes[0].nodelist).strip()
+    return token
+
+
+def _resolve_paired_delimiters(macros: list[Declaration]) -> list[Declaration]:
+    definitions = {macro.name: macro for macro in macros if isinstance(macro, MacroDef)}
+    return [
+        macro._replace(
+            left=_delimiter_token(macro.left.strip(), definitions),
+            right=_delimiter_token(macro.right.strip(), definitions),
+        )
+        if isinstance(macro, PairedDelimiterDef)
+        else macro
+        for macro in macros
+    ]
+
+
+def _paired_delimiter_object(macros: list[Declaration]) -> dict[str, list[str]]:
+    return {
+        macro.name: [macro.left, macro.right]
+        for macro in macros
+        if isinstance(macro, PairedDelimiterDef)
+    }
+
+
+def _overlay_compatibility(
+    macros: list[Declaration], mathjax3: bool
+) -> list[Declaration]:
+    projections = {macro.name: macro for macro in MATHJAX_SHIMS}
+    projections.update(
+        {macro.name: macro for macro in macros if isinstance(macro, MacroDef)}
+    )
+    if mathjax3:
+        for compatibility in MATHJAX3_COMPATIBILITY:
+            if compatibility.name in projections:
+                projections[compatibility.name] = compatibility
+    return [
+        *projections.values(),
+        *(macro for macro in macros if isinstance(macro, PairedDelimiterDef)),
+    ]
 
 
 def _read_manifest(manifest_path: Path) -> tuple[Path, ...]:
@@ -336,11 +455,14 @@ def _read_manifest(manifest_path: Path) -> tuple[Path, ...]:
     return tuple(files)
 
 
-def _read_macros(source_files: tuple[Path, ...]) -> list[MacroDef]:
-    macros: list[MacroDef] = list(MATHJAX_SHIMS)
+def _read_macros(
+    source_files: tuple[Path, ...], mathjax3: bool = False
+) -> list[Declaration]:
+    macros: list[Declaration] = []
     for source_file in source_files:
         macros.extend(parse_macros(_read_file(source_file), str(source_file)))
-    return _unique_macros(macros)
+    effective = _overlay_compatibility(_effective_declarations(macros), mathjax3)
+    return _resolve_paired_delimiters(effective)
 
 
 TS_PRELUDE = """\
@@ -382,6 +504,10 @@ def generate_json(macros: list[MacroDef]) -> str:
     return json.dumps(_macro_object(macros), indent=2)
 
 
+def generate_paired_delimiters_json(macros: list[Declaration]) -> str:
+    return json.dumps(_paired_delimiter_object(macros), indent=2)
+
+
 MathJaxValue = str | list[str | int]
 
 
@@ -411,7 +537,11 @@ def _generated_line_re(key: str) -> re.Pattern[str]:
     return re.compile(rf"(?m)^(\s*{key}:\s*)\{{.*\}},[^\S\n]*$")
 
 
-def update_template_macros(template_path: Path, macros: list[MacroDef]) -> None:
+def update_template_macros(
+    template_path: Path,
+    macros: list[MacroDef],
+    paired_delimiters: tuple[Declaration, ...] = (),
+) -> None:
     """Replace the one ``macros: {...},`` line of a template.
 
     The rest of the MathJax configuration belongs to the template. The
@@ -427,10 +557,29 @@ def update_template_macros(template_path: Path, macros: list[MacroDef]) -> None:
         )
     replacement = json.dumps(_macro_object(macros), separators=(",", ":"))
     text = line_re.sub(lambda match: f"{match.group(1)}{replacement},", text)
+    paired_replacement = json.dumps(
+        _paired_delimiter_object(paired_delimiters), separators=(",", ":")
+    )
+    paired_re = re.compile(
+        r"(?m)^[ \t]*mathtools:[ \t]*\{[ \t]*pairedDelimiters:[ \t]*\{.*\}[ \t]*\},[^\S\n]*(?:\n|$)"
+    )
+    text = paired_re.sub("", text)
+
+    def insert_paired_delimiters(match: re.Match[str]) -> str:
+        prefix = match.group(1)
+        indent = prefix[: len(prefix) - len(prefix.lstrip(" \t"))]
+        return (
+            f"{match.group(0)}\n"
+            f"{indent}mathtools: {{ pairedDelimiters: {paired_replacement} }},"
+        )
+
+    text = line_re.sub(insert_paired_delimiters, text, count=1)
     template_path.write_text(text)
 
 
-def generate_legacy_html(macros: list[MacroDef]) -> str:
+def generate_legacy_html(
+    macros: list[MacroDef], paired_delimiters: tuple[Declaration, ...] = ()
+) -> str:
     """Generate raw MathJax TeX definitions for the legacy HTML template.
 
     ``research_draft.html`` wraps this file in a MathJax delimiter. It is a
@@ -440,6 +589,10 @@ def generate_legacy_html(macros: list[MacroDef]) -> str:
     lines: list[str] = []
     for m in macros:
         lines.append(_newcommand(m))
+    for paired in paired_delimiters:
+        lines.append(
+            f"\\DeclarePairedDelimiter{{\\{paired.name}}}{{{paired.left}}}{{{paired.right}}}"
+        )
     lines.append("")
     return "\n".join(lines)
 
@@ -447,7 +600,9 @@ def generate_legacy_html(macros: list[MacroDef]) -> str:
 READER_INPUT_CLASS = "math-macros"
 
 
-def generate_reader_input(macros: list[MacroDef]) -> str:
+def generate_reader_input(
+    macros: list[MacroDef], paired_delimiters: tuple[Declaration, ...] = ()
+) -> str:
     """Generate the macro definitions as a first input of a Pandoc Markdown reader.
 
     The ``latex_macros`` extension of the Markdown reader applies each
@@ -462,12 +617,18 @@ def generate_reader_input(macros: list[MacroDef]) -> str:
     ]
     for m in macros:
         lines.append(_newcommand(m))
+    for paired in paired_delimiters:
+        lines.append(
+            f"\\DeclarePairedDelimiter{{\\{paired.name}}}{{{paired.left}}}{{{paired.right}}}"
+        )
     lines.append(":::")
     lines.append("")
     return "\n".join(lines)
 
 
-def generate_html(macros: list[MacroDef]) -> str:
+def generate_html(
+    macros: list[MacroDef], paired_delimiters: tuple[Declaration, ...] = ()
+) -> str:
     """Generate a MathJax macro include for HTML documents.
 
     Quarto and other Pandoc HTML outputs register macros by rendering them:
@@ -482,6 +643,10 @@ def generate_html(macros: list[MacroDef]) -> str:
 
     for m in macros:
         lines.append(_newcommand(m))
+    for paired in paired_delimiters:
+        lines.append(
+            f"\\DeclarePairedDelimiter{{\\{paired.name}}}{{{paired.left}}}{{{paired.right}}}"
+        )
 
     lines.append("\\)")
     lines.append("</div>")
@@ -492,6 +657,23 @@ def generate_html(macros: list[MacroDef]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Generate MathJax 3 macro config from compatible LaTeX macro files."
+    )
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=MACRO_MANIFEST,
+        help="Read macro declarations from this ordered source manifest.",
+    )
+    parser.add_argument(
+        "--mathjax3",
+        action="store_true",
+        help="Apply the canonical MathJax 3 compatibility projection, including genuine Unicode double brackets.",
+    )
+    parser.add_argument(
+        "--paired-delimiters-json",
+        type=Path,
+        default=None,
+        help="Output path for native mathtools paired-delimiter JSON (default: --out-dir/mathjax-paired-delimiters.json)",
     )
     parser.add_argument(
         "--out-dir",
@@ -552,12 +734,17 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    source_files = _read_manifest(MACRO_MANIFEST)
+    source_files = _read_manifest(args.manifest)
     try:
-        all_macros = _read_macros(source_files)
+        all_declarations = _read_macros(source_files, args.mathjax3)
     except ProjectionError as error:
         print(f"ERROR: {error}", file=sys.stderr)
         sys.exit(1)
+
+    all_macros = [macro for macro in all_declarations if isinstance(macro, MacroDef)]
+    paired_delimiters = [
+        macro for macro in all_declarations if isinstance(macro, PairedDelimiterDef)
+    ]
 
     if args.count:
         zero = sum(1 for m in all_macros if m.arg_count == 0)
@@ -576,13 +763,16 @@ def main() -> None:
     html_path = args.html or (out_dir / "mathjax-macros.html")
     legacy_html_path = args.legacy_html or (out_dir / "math-macros.html")
     reader_input_path = args.reader_input or (out_dir / "math-macros.md")
+    paired_json_path = args.paired_delimiters_json or (
+        out_dir / "mathjax-paired-delimiters.json"
+    )
 
     js_content = generate_js(all_macros)
     ts_content = generate_ts(all_macros)
     json_content = generate_json(all_macros)
-    html_content = generate_html(all_macros)
-    legacy_html_content = generate_legacy_html(all_macros)
-    reader_input_content = generate_reader_input(all_macros)
+    html_content = generate_html(all_macros, tuple(paired_delimiters))
+    legacy_html_content = generate_legacy_html(all_macros, tuple(paired_delimiters))
+    reader_input_content = generate_reader_input(all_macros, tuple(paired_delimiters))
 
     js_path.write_text(js_content)
     ts_path.write_text(ts_content)
@@ -590,6 +780,7 @@ def main() -> None:
     html_path.write_text(html_content)
     legacy_html_path.write_text(legacy_html_content)
     reader_input_path.write_text(reader_input_content)
+    paired_json_path.write_text(generate_paired_delimiters_json(all_declarations))
 
     templates: list[Path] = []
     if args.mathjax_config is not None:
@@ -597,7 +788,7 @@ def main() -> None:
     elif out_dir.resolve() == OUT_DIR.resolve():
         templates = list(GENERATED_TEMPLATES)
     for template in templates:
-        update_template_macros(template, all_macros)
+        update_template_macros(template, all_macros, tuple(paired_delimiters))
 
     zero = sum(1 for m in all_macros if m.arg_count == 0)
     narg = sum(1 for m in all_macros if m.arg_count > 0)
@@ -609,6 +800,7 @@ def main() -> None:
     print(f"Generated: {html_path}")
     print(f"Generated: {legacy_html_path}")
     print(f"Generated: {reader_input_path}")
+    print(f"Generated: {paired_json_path}")
     for template in templates:
         print(f"Updated: {template}")
 
