@@ -915,6 +915,8 @@ def test_optional_default_reaches_each_projection() -> None:
 
 
 SEMANTIC_DECLARATIONS = r"""
+\providecommand{\ae}{WRONG}
+\providecommand{\SS}{WRONG}
 \renewcommand{\AA}{{\mathbf{A}}}
 \renewcommand{\vector}[1]{\mathbf{#1}}
 \renewcommand{\qedsymbol}{\ensuremath{\blacksquare}}
@@ -932,7 +934,7 @@ SEMANTIC_DECLARATIONS = r"""
 \DeclarePairedDelimiter{\pair}{\leftdelim}{\rightdelim}
 \newcommand{\bqty}[1]{\left[ #1 \right]}
 \newcommand{\Bqty}[1]{\left\{ #1 \right\}}
-\newcommand{\fps}[1]{\left\llbracket #1 \right\rrbracket}
+\newcommand{\fps}[1]{{\left\llbracket #1 \right\rrbracket}}
 """
 
 
@@ -972,6 +974,9 @@ def projection_json(source: str) -> tuple[int, dict | None, dict | None]:
 
 def test_effective_declarations_and_native_delimiters() -> None:
     expected = {
+        "vcentcolon": "\\vcentercolon",
+        "coloneqq": "\\vcentcolon\\mathrel{\\mkern-1.2mu}=",
+        "qed": "\\quad\\blacksquare",
         "AA": "{\\mathbf{A}}",
         "vector": ["\\mathbf{#1}", 1],
         "qedsymbol": "\\ensuremath{\\blacksquare}",
@@ -1003,10 +1008,45 @@ def test_effective_declarations_and_native_delimiters() -> None:
     )
 
 
+def test_template_projection_is_repeatable() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp)
+        template = project / "mathjax-config.html"
+        out = project / "out"
+        template.write_text("window.MathJax = { tex: {\n  macros: {},\n} };\n")
+        command = [
+            sys.executable,
+            str(GENERATOR),
+            "--out-dir",
+            str(out),
+            "--mathjax-config",
+            str(template),
+        ]
+        first = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        if first.returncode != 0:
+            fail("the first template projection completes", first.stderr)
+            return
+        first_text = template.read_text()
+        second = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        second_text = template.read_text()
+        if (
+            second.returncode == 0
+            and first_text.count("pairedDelimiters") == 1
+            and second_text == first_text
+        ):
+            check("repeated template projection keeps one native paired-delimiter entry")
+        else:
+            fail(
+                "repeated template projection keeps one native paired-delimiter entry",
+                second.stderr or second_text[-1000:],
+            )
+
+
 def test_invalid_renewals_and_incomplete_declarations_are_rejected() -> None:
     for source in (
         "\\renewcommand{\\genuinelyunknown}{B}",
         "\\newcommand{\\foo}{A}\\newcommand{\\foo}{B}",
+        "\\newcommand{\\AA}{B}",
     ):
         code, _, _ = projection_json(source)
         if code != 1:
@@ -1353,6 +1393,7 @@ def main() -> None:
     test_parameterised_definitions_reach_the_projection()
     test_optional_default_reaches_each_projection()
     test_effective_declarations_and_native_delimiters()
+    test_template_projection_is_repeatable()
     test_invalid_renewals_and_incomplete_declarations_are_rejected()
     test_a_definition_without_a_projection_stops_the_generator()
     test_projection_typesets_as_the_latex_definition()
