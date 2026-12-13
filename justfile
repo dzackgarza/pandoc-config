@@ -669,13 +669,23 @@ _ci-setup:
   #!/usr/bin/env bash
   set -euo pipefail
   sudo apt-get update
-  sudo apt-get install -y pdf2svg librsvg2-bin poppler-utils
+  sudo apt-get install -y pdf2svg librsvg2-bin poppler-utils trash-cli graphviz
+  dot -V
+  if ! [[ "$HOME/.pandoc" -ef "{{source_directory()}}" ]]; then
+    ln -sT "{{source_directory()}}" "$HOME/.pandoc"
+  fi
   uv sync
   if [[ "$(pandoc --version | head -n 1)" != "pandoc 3.11" ]]; then
     curl --fail --silent --show-error --location --output /tmp/pandoc-3.11.deb https://github.com/jgm/pandoc/releases/download/3.11/pandoc-3.11-1-amd64.deb
     sudo dpkg --install /tmp/pandoc-3.11.deb
   fi
   pandoc --version | head -n 1
+  crossref_dir=$(mktemp -d)
+  curl --fail --silent --show-error --location --output "$crossref_dir/pandoc-crossref-Linux-X64.tar.xz" https://github.com/lierdakil/pandoc-crossref/releases/download/v0.3.25a/pandoc-crossref-Linux-X64.tar.xz
+  printf '%s  %s\n' 7f8b7c5c91233db2dcb1145fa580a9ee8343695589bdb0ece8661490bc12a644 "$crossref_dir/pandoc-crossref-Linux-X64.tar.xz" | sha256sum -c -
+  tar -xJf "$crossref_dir/pandoc-crossref-Linux-X64.tar.xz" -C "$crossref_dir" pandoc-crossref
+  sudo install -m 0755 "$crossref_dir/pandoc-crossref" /usr/local/bin/pandoc-crossref
+  pandoc-crossref --version
   if ! command -v bun >/dev/null 2>&1; then
     curl --fail --silent --show-error --location https://bun.sh/install | bash
   fi
