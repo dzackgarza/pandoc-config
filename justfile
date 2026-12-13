@@ -669,7 +669,8 @@ _ci-setup:
   #!/usr/bin/env bash
   set -euo pipefail
   sudo apt-get update
-  sudo apt-get install -y pdf2svg librsvg2-bin poppler-utils trash-cli
+  sudo apt-get install -y pdf2svg librsvg2-bin poppler-utils trash-cli graphviz
+  dot -V
   if ! [[ "$HOME/.pandoc" -ef "{{source_directory()}}" ]]; then
     ln -sT "{{source_directory()}}" "$HOME/.pandoc"
   fi
