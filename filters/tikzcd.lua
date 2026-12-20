@@ -239,6 +239,10 @@ local function figure_input(text)
 end
 
 local function compile_tikz(source)
+  local centered_input = source:match("^%s*\\begin{center}%s*(\\input%s*{[^{}]+})%s*\\end{center}%s*$")
+  if centered_input and figure_input(centered_input) then
+    source = centered_input
+  end
   local doc_path = os.getenv("PANDOC_DOC_PATH")
   local doc_dir = "."
   if doc_path and doc_path ~= "" then
