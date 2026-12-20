@@ -213,7 +213,7 @@ local function resolve_inputs(text, base_dir, depth)
 
     local content = file:read("*a")
     file:close()
-    return resolve_inputs(content, base_dir, depth + 1)
+    return resolve_inputs(content, path.directory(full_path), depth + 1)
   end)
 end
 
@@ -251,9 +251,12 @@ local function compile_tikz(source)
 
   local resolved_source = resolve_inputs(source, doc_dir)
 
-  local tikz_doc_template, template_str = figure_template()
-
   local render_context_hash = os.getenv("TIKZ_RENDER_CONTEXT_HASH") or ""
+  if resolved_source:match("\\documentclass") and resolved_source:match("\\begin%s*{document}") then
+    local hash = pandoc.sha1(resolved_source .. "\0" .. render_context_hash .. "\0" .. doc_dir)
+    return run_latex_and_convert(resolved_source, "tikzfull", hash, doc_dir, resolved_source, 0)
+  end
+  local tikz_doc_template, template_str = figure_template()
 
   local hash = pandoc.sha1(resolved_source .. "\0" .. template_str .. "\0" .. render_context_hash .. "\0" .. doc_dir)
 
@@ -340,6 +343,26 @@ local function svg_markup(svg_path)
 
   local hash = pandoc.sha1(svg_tag):sub(1, 8)
   return namespace_svg_ids(svg_tag, hash)
+end
+
+function Image(el)
+  local src = el.src
+  if src:match("^%a[%w+.-]*:") or src:match("^//") or not (src:match("%.tikz$") or src:match("%.tikzcd$")) then
+    return nil
+  end
+  src = src:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end)
+  local doc = os.getenv("PANDOC_DOC_PATH") or PANDOC_STATE.input_files[1] or "."
+  local file = find_input_file(src, path.directory(doc), os.getenv("FIGURES_SOURCE_DIR") or (pandoc_dir .. "/figures"))
+  assert(file, "TikZ image file not found: " .. src)
+  local body = resolve_inputs(system.read_file(file), path.directory(file))
+  local svg, pdf = compile_tikz(body)
+  assert(svg and pdf, "Could not compile TikZ image: " .. src)
+  if FORMAT:match("html") or FORMAT == "revealjs" then
+    el.src = "data:image/svg+xml," .. svg_markup(svg):gsub("([^%w%-._~])", function(c) return string.format("%%%02X", c:byte()) end)
+  else
+    el.src = pdf
+  end
+  return el
 end
 
 local function make_html_output(svg_path, css_class)
