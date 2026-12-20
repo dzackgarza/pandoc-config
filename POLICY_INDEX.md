@@ -16,6 +16,7 @@ Choose conventions that make figures quick to write, edit, revise, and reuse. Wh
 | Raw Markdown block | Write a complete `tikzpicture` or `tikzcd` environment on its own. Use a raw environment when the diagram needs environment options. |
 | Fence with metadata | Use Pandoc attribute syntax, such as `{#square .tikzcd}`. The identifier and other attributes belong to the rendered block. |
 | Included figure | Use `\input{figures/example.tikz}` or a `.tikzcd` file. The file contains TeX, including its environment. |
+| Captioned occurrence | `![The universal family.](figures/family-square.tikz){#fig:family}` gives this use its caption and label. Reuse the same path with another caption or ID. |
 
 A diagram fence is already a block. Place a standalone diagram outside Markdown math delimiters.
 
@@ -26,6 +27,16 @@ The shared file owns what the reader sees *inside* the drawing, including object
 For example, a chapter can show the same square when introducing a family and again in a proof. Both appearances can read `figures/family-square.tikz`. The author can label the first `fig:universal-family` and the second `fig:base-change-step`, give each its own caption, and refer to either one from the proof. A repeated square that needs no reference can stay unlabeled. Use the document's existing figure-reference syntax.
 
 Extraction moves the drawing. It leaves the author's figure label and caption at the original location, so existing references still resolve there. Inserting the file elsewhere creates another appearance with its own optional label. The author chooses the label independently of the filename. Renaming or moving the shared file updates its input paths and preserves those labels. If two appearances claim the same label, lint should identify both locations and let the author decide which one a reference means.
+
+For example, these two numbered figures share one drawing:
+
+~~~markdown
+![The universal family.](figures/universal-family.tikz){#fig:family}
+
+![Base change in the proof.](figures/universal-family.tikz){#fig:base-change}
+~~~
+
+In a LaTeX export, reference either appearance with `\ref{fig:family}` or `\ref{fig:base-change}`.
 
 If two appearances need different text *on an arrow*, changing a figure label cannot do that. Keep the common construction in the shared source and supply the varying notation at each use when the difference is intentional. A parameterized drawing needs a working default or example so it can still render on its own.
 
