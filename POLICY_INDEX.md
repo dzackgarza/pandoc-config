@@ -19,6 +19,16 @@ Choose conventions that make figures quick to write, edit, revise, and reuse. Wh
 
 A diagram fence is already a block. Place a standalone diagram outside Markdown math delimiters.
 
+### One drawing, several appearances
+
+The shared file owns what the reader sees *inside* the drawing, including object names and arrow labels. The manuscript owns each appearance of that drawing: its caption, size, placement, and optional cross-reference label. The document assigns figure numbers in context. Rendering the drawing alone requires none of that manuscript information.
+
+For example, a chapter can show the same square when introducing a family and again in a proof. Both appearances can read `figures/family-square.tikz`. The author can label the first `fig:universal-family` and the second `fig:base-change-step`, give each its own caption, and refer to either one from the proof. A repeated square that needs no reference can stay unlabeled. Use the document's existing figure-reference syntax.
+
+Extraction moves the drawing. It leaves the author's figure label and caption at the original location, so existing references still resolve there. Inserting the file elsewhere creates another appearance with its own optional label. The author chooses the label independently of the filename. Renaming or moving the shared file updates its input paths and preserves those labels. If two appearances claim the same label, lint should identify both locations and let the author decide which one a reference means.
+
+If two appearances need different text *on an arrow*, changing a figure label cannot do that. Keep the common construction in the shared source and supply the varying notation at each use when the difference is intentional. A parameterized drawing needs a working default or example so it can still render on its own.
+
 ### Formulas and centered inputs
 
 For a diagram on its own, the included file can contain a single `tikzcd` environment.
