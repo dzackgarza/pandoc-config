@@ -204,30 +204,7 @@ As shown in \cite{author2023}, the result follows.
 
 ## Standalone TikZ figures
 
-For a diagram on its own, the included file can contain a single `tikzcd` environment.
-When a diagram is part of a formula, the standalone template crops the figure at the outer picture boundary.
-Put the complete formula in a math-mode node of one outer `tikzpicture` so the delimiters, diagram, and any conditions render together.
-For example, the contents of `figures/example.tikz` can be:
-
-```tex
-\begin{tikzpicture}
-\node[inner sep=0pt] {$\displaystyle
-  D = \left(
-    \begin{tikzcd}[ampersand replacement=\&]
-      A \arrow[r,"f"] \& B
-    \end{tikzcd}
-  \right)
-$};
-\end{tikzpicture}
-```
-
-To center the figure in the manuscript and in Zettlr's preview, wrap the single file input in the Markdown source:
-
-```tex
-\begin{center}
-\input{figures/example.tikz}
-\end{center}
-```
+See the [TikZ figure policy](POLICY_INDEX.md#tikz-figures).
 
 ## Enforcement
 
