@@ -2,6 +2,8 @@
 
 LaTeX styles, pandoc filters, and templates for the dzackgarza publishing pipeline.
 
+The [authoring policy index](POLICY_INDEX.md) owns the TikZ source conventions used by the filter, Zettlr, and Flowmark.
+
 ## Principles
 
 These principles govern all work in this subtree.

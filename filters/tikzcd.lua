@@ -287,7 +287,12 @@ local function compile_tikz_document(source)
   return run_latex_and_convert(resolved_source, "tikzfull", hash, doc_dir, resolved_source, 0)
 end
 
-local function compile_tikz_code_block(source)
+local function compile_tikz_code_block(el)
+  local source = el.text
+  if el.classes:includes("tikzcd") then
+    local svg, pdf = compile_tikz("\\begin{tikzcd}\n" .. source .. "\n\\end{tikzcd}")
+    return svg, pdf, true
+  end
   local is_document = source:match("\\documentclass") ~= nil
     and source:match("\\begin%s*{document}") ~= nil
   if is_document then
@@ -306,6 +311,14 @@ local function make_latex_output(pdf_path, is_tikzcd)
   else
     return "\\begin{figure}\n\\centering\n\\includesvg[width=\\columnwidth]{" .. base .. "}\n\\end{figure}"
   end
+end
+
+local function with_figure_attributes(block, el)
+  local classes = el.classes:filter(function(class) return class ~= "tikz" and class ~= "tikzcd" end)
+  if el.identifier == "" and #classes == 0 and #el.attributes == 0 then
+    return block
+  end
+  return pandoc.Div({block}, pandoc.Attr(el.identifier, classes, el.attributes))
 end
 
 local function namespace_svg_ids(svg_tag, prefix)
@@ -375,14 +388,14 @@ if FORMAT:match 'latex' or FORMAT:match 'pdf' or FORMAT:match 'markdown' then
   end
 
   function CodeBlock(el)
-    if not el.classes:includes("tikz") then
+    if not (el.classes:includes("tikz") or el.classes:includes("tikzcd")) then
       return el
     end
 
-    local _, pdf_path, is_tikzcd = compile_tikz_code_block(el.text)
+    local _, pdf_path, is_tikzcd = compile_tikz_code_block(el)
     assert(pdf_path, "tikzcd.lua: compilation failed for tikz code block")
 
-    return pandoc.RawBlock('latex', make_latex_output(pdf_path, is_tikzcd))
+    return with_figure_attributes(pandoc.RawBlock('latex', make_latex_output(pdf_path, is_tikzcd)), el)
   end
 end
 
@@ -439,18 +452,18 @@ if FORMAT:match 'html' then
   end
 
   function CodeBlock(el)
-    if not el.classes:includes("tikz") then
+    if not (el.classes:includes("tikz") or el.classes:includes("tikzcd")) then
       return el
     end
 
     log("CodeBlock (html): processing tikz code block, length=" .. #el.text)
-    local svg_path, _ = compile_tikz_code_block(el.text)
+    local svg_path, _ = compile_tikz_code_block(el)
     if not svg_path then
       log("CodeBlock (html): compilation FAILED")
       assert(svg_path, "tikzcd.lua: compilation failed for tikz code block")
     end
     log("CodeBlock (html): compiled to " .. svg_path)
 
-    return make_html_output(svg_path, "tikzcode")
+    return with_figure_attributes(make_html_output(svg_path, "tikzcode"), el)
   end
 end
