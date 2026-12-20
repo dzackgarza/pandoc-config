@@ -2,6 +2,13 @@
 
 ## TikZ figures
 
+Choose conventions that make figures quick to write, edit, revise, and reuse. When two forms serve the same purpose, prefer the one that takes less typing and leaves fewer decisions to remember.
+
+- **Write where the figure is needed.** An author can start a square in the middle of a proof and declare its kind once. An inline figure needs no filename until the author wants to share it.
+- **Render the whole figure on its own.** With the shared preamble and resources, every diagram must show the same labels, arrows, and surrounding formula in isolation as it does in the manuscript. The author should be able to preview a revision without building the whole document or copying setup from it.
+- **Extract for reuse in one editor action.** When the square is needed in slides, the editor should let the author name a shared file, move the existing figure into it, and replace the inline source with a file input. Extraction must preserve the drawing, its placement, and references to it. Later edits to that file must reach every use.
+- **Keep advice predictable.** Preview, export, and lint must agree on what each form means. A suggested edit must preserve the author's diagram and its references.
+
 | Markdown or TeX source | Compilation rule |
 | --- | --- |
 | `tikzcd` fence | Write the matrix rows and arrows. The filter supplies the enclosing `tikzcd` environment. |
