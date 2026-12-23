@@ -9,6 +9,7 @@ Reads markdown fixtures from tests/fixtures/, runs them through the filter,
 and asserts on the re-parsed JSON AST from pandoc's own format readers.
 """
 
+import hashlib
 import json
 import os
 import subprocess
@@ -71,11 +72,6 @@ def fail(name: str, detail: str) -> None:
     print(f"  [FAIL] {name}: {detail}")
 
 
-# ---------------------------------------------------------------
-# AST walk helpers
-# ---------------------------------------------------------------
-
-
 def find_blocks(doc: dict) -> list:
     """Return all blocks from a JSON AST document."""
     return doc.get("blocks", [])
@@ -90,7 +86,7 @@ def figure_has_image_with_width(
         inlines = inner.get("c", []) if inner["t"] in ("Plain", "Para") else []
         for il in inlines:
             if il["t"] == "Image":
-                _, _, kvs = il["c"][0]  # [id, classes, [(k,v),...]]
+                _, _, kvs = il["c"][0]
                 for k, v in kvs:
                     if k == "width" and width_val in v:
                         return True
@@ -104,18 +100,12 @@ def div_has_span_with_image(div_block: dict, span_class: str) -> bool:
         inlines = inner.get("c", []) if inner["t"] in ("Plain", "Para") else []
         for il in inlines:
             if il["t"] == "Span":
-                span_attrs = il["c"][0]  # [id, classes, kvs]
+                span_attrs = il["c"][0]
                 if span_class in span_attrs[1]:
-                    # Check contained inlines for Image
                     for span_inner in il["c"][1]:
                         if isinstance(span_inner, dict) and span_inner["t"] == "Image":
                             return True
     return False
-
-
-# ---------------------------------------------------------------
-# Assertion helpers
-# ---------------------------------------------------------------
 
 
 def assert_latex(name: str, input_path: Path, predicate) -> None:
@@ -157,11 +147,6 @@ def assert_exit(name: str, input_path: Path, expected_rc: int = 83) -> None:
         fail(name, f"expected rc={expected_rc}, got rc={cp.returncode}: {stderr}")
 
 
-# ---------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------
-
-
 def test_standalone_template() -> None:
     tpl = HERE.parent / "templates" / "standalone-tikz.tex"
     if tpl.exists():
@@ -177,9 +162,6 @@ def test_svg_directory() -> None:
         check("SVG directory exists")
     else:
         fail("SVG directory exists", f"cannot create {d}")
-
-
-# --- tikzcd ---
 
 
 def test_tikzcd_latex() -> None:
@@ -211,9 +193,6 @@ def test_tikzcd_html() -> None:
     assert_html("div.center > span.tikzcd > svg", path, check_dom)
 
 
-# --- tikzpicture ---
-
-
 def test_tikzpicture_latex() -> None:
     """LaTeX output: Figure block with Image[width=\\columnwidth]."""
     path = FIXTURES / "tikzpicture" / "input.md"
@@ -243,9 +222,6 @@ def test_tikzpicture_html() -> None:
     assert_html("div.center > span.tikzpic > svg", path, check_dom)
 
 
-# --- fenced div (filter processes nested RawBlock) ---
-
-
 def test_fenced_div_latex() -> None:
     """Fenced div with tikzcd: filter processes nested RawBlock, same as top-level."""
     path = FIXTURES / "fenced-div" / "input.md"
@@ -267,9 +243,6 @@ def test_fenced_div_html() -> None:
         return soup.find("svg") is not None
 
     assert_html("contains <svg>", path, check_dom)
-
-
-# --- multiple blocks ---
 
 
 def test_multiple_blocks_latex() -> None:
@@ -297,9 +270,6 @@ def test_multiple_blocks_html() -> None:
     assert_html("2 <svg> elements", path, check_dom)
 
 
-# --- tikz code block (```tikz) ---
-
-
 def test_tikzcode_latex() -> None:
     """```tikz code block: Figure with Image[width=\\columnwidth]."""
     path = FIXTURES / "tikzcode" / "input.md"
@@ -310,7 +280,6 @@ def test_tikzcode_latex() -> None:
             for b in find_blocks(doc)
             if b["t"] == "Figure" and figure_has_image_with_width(b)
         ]
-        # Exactly 1 figure (the ```tikz block), not 2 (python block not compiled)
         return len(figures) == 1
 
     assert_latex("1 Figure block, python block not compiled", path, check_ast)
@@ -342,8 +311,6 @@ def test_tikz_snippet_html() -> None:
 
     assert_html("fenced TikZ snippet produces svg", path, check_dom)
 
-
-# --- tikz code block (standard examples from obsidian-tikzjax) ---
 
 TIKZJAX_EXAMPLES = [
     "plot",
@@ -384,9 +351,6 @@ def test_tikzjax_examples_html() -> None:
         assert_html(f"{name}: div.center > span.tikzcode > svg", path, check_dom)
 
 
-# --- complex labels (math in node labels) ---
-
-
 def test_tikzcd_complex_labels_html() -> None:
     """Complex labels with \\mathrm, ^{}, \\text{} produce valid SVG."""
     path = FIXTURES / "tikzcd-complex-labels" / "input.md"
@@ -401,9 +365,8 @@ def test_tikzcd_complex_labels_html() -> None:
         svg = span.find("svg")
         if not svg:
             return False
-        # SVG should have glyph definitions (text rendered as paths)
         glyphs = svg.find_all("g", id=True)
-        return len(glyphs) > 10  # complex diagram has many glyphs
+        return len(glyphs) > 10
 
     assert_html(
         "complex labels: div.center > span.tikzcd > svg with glyphs", path, check_dom
@@ -415,7 +378,6 @@ def test_tikzcd_complex_labels_latex() -> None:
     path = FIXTURES / "tikzcd-complex-labels" / "input.md"
 
     def check_raw(cp):
-        # Raw output should contain includesvg command
         return "\\includesvg" in cp.stdout
 
     cp = pandoc_transform(path, "latex")
@@ -429,9 +391,6 @@ def test_tikzcd_complex_labels_latex() -> None:
         check("complex labels: raw LaTeX contains \\includesvg")
     else:
         fail("complex labels: raw LaTeX output", "no \\includesvg found in output")
-
-
-# --- cache-only mode ---
 
 
 def test_cache_only() -> None:
@@ -468,7 +427,77 @@ def test_cache_only() -> None:
             )
 
 
-# --- crash handling ---
+def test_lookup_record() -> None:
+    """TIKZ_INPUT_LOOKUPS_FILE gets each step of an \\input lookup; without it nothing is written."""
+    with tempfile.TemporaryDirectory() as work:
+        root = Path(work)
+        document = root / "doc" / "input.md"
+        figure = root / "figures" / "tikz" / "subfolder" / "shared.tikz"
+        record = root / "lookups.jsonl"
+        document.parent.mkdir()
+        figure.parent.mkdir(parents=True)
+        (root / "figures" / "tikz" / "other").mkdir()
+        body = f"\\begin{{tikzpicture}}\n\\node {{{uuid.uuid4().hex}}};\n\\end{{tikzpicture}}\n"
+        figure.write_text(body)
+        document.write_text("\\input{shared.tikz}\n")
+        env = {
+            **os.environ,
+            "PANDOC_DOC_PATH": str(document),
+            "FIGURES_SOURCE_DIR": str(root / "figures"),
+            "SVG_DIR": str(root / "cache"),
+        }
+        plain = pandoc_transform(document, "html", env)
+        if plain.returncode == 0 and "<svg" in plain.stdout and not record.exists():
+            check("no lookup record without the variable")
+        else:
+            fail(
+                "no lookup record without the variable",
+                f"rc={plain.returncode}, record={record.exists()}: {plain.stderr.strip()}",
+            )
+        recorded = pandoc_transform(
+            document, "html", {**env, "TIKZ_INPUT_LOOKUPS_FILE": str(record)}
+        )
+        steps = (
+            [json.loads(line) for line in record.read_text().splitlines()]
+            if record.exists()
+            else []
+        )
+        expected = [
+            {
+                "lookup": "file",
+                "path": str(document.parent / "shared.tikz"),
+                "exists": False,
+            },
+            {"lookup": "file", "path": str(figure), "exists": True},
+            {
+                "lookup": "read",
+                "path": str(figure),
+                "sha1": hashlib.sha1(body.encode()).hexdigest(),
+            },
+        ]
+        listed = [
+            sorted(step["entries"].split("/"))
+            for step in steps
+            if step["lookup"] == "directory"
+            and step["path"] == str(root / "figures" / "tikz")
+            and step["exists"]
+        ]
+        if (
+            recorded.returncode == 0
+            and recorded.stdout == plain.stdout
+            and recorded.stderr == plain.stderr
+            and all(step in steps for step in expected)
+            and listed
+            and all(entries == ["other", "subfolder"] for entries in listed)
+        ):
+            check(
+                "lookup record holds the tested paths, the listed folder and the read file"
+            )
+        else:
+            fail(
+                "lookup record holds the tested paths, the listed folder and the read file",
+                f"rc={recorded.returncode}, steps={steps}: {recorded.stderr.strip()}",
+            )
 
 
 def test_bad_tikz_crashes() -> None:
@@ -478,7 +507,10 @@ def test_bad_tikz_crashes() -> None:
     if cp.returncode == 83:
         check("crashes on invalid tikz")
     else:
-        fail("crashes on invalid tikz", f"expected rc=83, got rc={cp.returncode}: {cp.stderr.strip() or '(none)'}")
+        fail(
+            "crashes on invalid tikz",
+            f"expected rc=83, got rc={cp.returncode}: {cp.stderr.strip() or '(none)'}",
+        )
 
     if (
         "[tikzcd-latex-log-begin]" in cp.stderr
@@ -493,7 +525,6 @@ def test_bad_tikz_crashes() -> None:
         )
 
 
-# ---------------------------------------------------------------
 def main() -> None:
     tests = [
         (
@@ -543,6 +574,12 @@ def main() -> None:
             "cache-only mode",
             [
                 test_cache_only,
+            ],
+        ),
+        (
+            "lookup record",
+            [
+                test_lookup_record,
             ],
         ),
         (

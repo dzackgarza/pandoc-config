@@ -345,6 +345,15 @@ The filter loads no other Lua file of this repository.
   `figures/`), then its `tikz/` and `tikzcd/`; else one level of
   subfolders of those three. A path without an extension also tries
   `.tikz`, `.tikzcd` and `.tex`.
+- **The lookup record.** With `TIKZ_INPUT_LOOKUPS_FILE` set, the filter
+  appends one JSON object in a line to that file for each step of the
+  search above: `{"lookup":"file","path","exists"}` for each path that it
+  tests, `{"lookup":"directory","path","exists","entries"}` for each
+  folder whose subfolders it lists (`entries` holds the names joined with
+  `/`, in no order), and `{"lookup":"read","path","sha1"}` for each input
+  file that it reads, with the SHA-1 of the content that it read.
+  zettlr-pandoc uses a stored render only while each step still has the
+  same result. Without the variable the filter writes nothing.
 - **The per-figure template.** `FIGURE_TEMPLATE_FILE` (default
   `templates/standalone-tikz.tex`), read when the first figure compiles: a
   load of the filter with empty input needs no render environment.

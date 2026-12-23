@@ -1,4 +1,4 @@
-local ZETTLR_TIKZ_RENDER_PROTOCOL = 3
+local ZETTLR_TIKZ_RENDER_PROTOCOL = 4
 local system = require 'pandoc.system'
 local path = require 'pandoc.path'
 local home = os.getenv("HOME")
@@ -17,6 +17,34 @@ end
 local pandoc_dir = os.getenv("PANDOC_DIR") or (home .. "/.pandoc")
 local figures_dir = os.getenv("FIGURES_DIR") or (home .. "/.pandoc/figures")
 local svg_dir = os.getenv("SVG_DIR") or (figures_dir .. "/rendered")
+
+local lookups_file = os.getenv("TIKZ_INPUT_LOOKUPS_FILE")
+
+local function record_lookup(entry)
+  if not lookups_file or lookups_file == "" then
+    return
+  end
+  local file = assert(io.open(lookups_file, "a"))
+  file:write(pandoc.json.encode(entry), "\n")
+  file:close()
+end
+
+local function is_file(candidate)
+  local exists = path.exists(candidate, "file")
+  record_lookup({ lookup = "file", path = candidate, exists = exists })
+  return exists
+end
+
+local function read_input_file(full_path)
+  local file = io.open(full_path, "r")
+  if not file then
+    return nil
+  end
+  local content = file:read("*a")
+  file:close()
+  record_lookup({ lookup = "read", path = full_path, sha1 = pandoc.sha1(content) })
+  return content
+end
 
 local function figure_template()
   local template_path = os.getenv("FIGURE_TEMPLATE_FILE")
@@ -151,10 +179,10 @@ local function run_latex_and_convert(tex_source, tmp_prefix, hash, doc_dir, figu
 end
 
 local function existing_file(base_path)
-  if path.exists(base_path, "file") then return base_path end
+  if is_file(base_path) then return base_path end
   if base_path:match("%.%a+$") then return nil end
   for _, extension in ipairs({ ".tikz", ".tikzcd", ".tex" }) do
-    if path.exists(base_path .. extension, "file") then return base_path .. extension end
+    if is_file(base_path .. extension) then return base_path .. extension end
   end
   return nil
 end
@@ -178,8 +206,16 @@ local function find_input_file(filename, base_dir, figures_dir)
     local sub_filename = filename:gsub("^tikz/", ""):gsub("^tikzcd/", "")
     for _, parent_name in ipairs({ "tikz", "tikzcd", "" }) do
       local search_root = path.join({ figures_dir, parent_name })
-      if path.exists(search_root, "directory") then
-        for _, entry in ipairs(system.list_directory(search_root)) do
+      local is_directory = path.exists(search_root, "directory")
+      local entries = is_directory and system.list_directory(search_root) or {}
+      record_lookup({
+        lookup = "directory",
+        path = search_root,
+        exists = is_directory,
+        entries = table.concat(entries, "/"),
+      })
+      if is_directory then
+        for _, entry in ipairs(entries) do
           local p = existing_file(path.join({ search_root, entry, sub_filename }))
           if p then return p end
         end
@@ -205,14 +241,12 @@ local function resolve_inputs(text, base_dir, depth)
       error("tikzcd.lua: input file not found: '" .. filename .. "'")
     end
 
-    local file = io.open(full_path, "r")
-    if not file then
+    local content = read_input_file(full_path)
+    if not content then
       io.stderr:write("[tikzcd-figure-error] 1|Cannot open input file: " .. full_path .. "|\\input{" .. filename .. "}\n")
       error("tikzcd.lua: could not open input file: '" .. full_path .. "'")
     end
 
-    local content = file:read("*a")
-    file:close()
     return resolve_inputs(content, path.directory(full_path), depth + 1)
   end)
 end
@@ -226,9 +260,7 @@ local function figure_input(text)
   local figures_source = os.getenv("FIGURES_SOURCE_DIR") or (pandoc_dir .. "/figures")
   local full_path = find_input_file(filename, doc_dir, figures_source)
   if not full_path then return nil end
-  local file = assert(io.open(full_path, "r"))
-  local body = file:read("*a")
-  file:close()
+  local body = assert(read_input_file(full_path))
   while body:match("^%s*%%") do
     body = body:gsub("^%s*%%[^\n]*", "", 1)
   end
@@ -354,7 +386,7 @@ function Image(el)
   local doc = os.getenv("PANDOC_DOC_PATH") or PANDOC_STATE.input_files[1] or "."
   local file = find_input_file(src, path.directory(doc), os.getenv("FIGURES_SOURCE_DIR") or (pandoc_dir .. "/figures"))
   assert(file, "TikZ image file not found: " .. src)
-  local body = resolve_inputs(system.read_file(file), path.directory(file))
+  local body = resolve_inputs(assert(read_input_file(file)), path.directory(file))
   local svg, pdf = compile_tikz(body)
   assert(svg and pdf, "Could not compile TikZ image: " .. src)
   if FORMAT:match("html") or FORMAT == "revealjs" then
