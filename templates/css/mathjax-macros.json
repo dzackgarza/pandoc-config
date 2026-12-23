@@ -1906,6 +1906,14 @@
     "\\left[ #1 \\right]",
     1
   ],
+  "bqty": [
+    "\\left[ #1 \\right]",
+    1
+  ],
+  "Bqty": [
+    "\\left\\{ #1 \\right\\}",
+    1
+  ],
   "bdlattice": [
     "\\overline{#1}_{ #2  }",
     2

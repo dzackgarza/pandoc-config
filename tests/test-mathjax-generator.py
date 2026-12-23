@@ -914,6 +914,153 @@ def test_optional_default_reaches_each_projection() -> None:
         )
 
 
+SEMANTIC_DECLARATIONS = r"""
+\providecommand{\ae}{WRONG}
+\providecommand{\SS}{WRONG}
+\renewcommand{\AA}{{\mathbf{A}}}
+\renewcommand{\vector}[1]{\mathbf{#1}}
+\renewcommand{\qedsymbol}{\ensuremath{\blacksquare}}
+\DeclareMathOperator*{\limfoo}{limfoo}
+\newcommand{\foo}{A}
+\providecommand{\foo}{B}
+\newcommand{\dependent}{\foo}
+\newcommand{\renewed}{A}
+\renewcommand{\renewed}{B}
+\newcommand{\optional}[1][{a[b]}]{#1}
+\newcommand{\defaultdep}{D}
+\newcommand{\optionaldep}[1][\defaultdep]{#1}
+\newcommand{\leftdelim}{\lvert}
+\newcommand{\rightdelim}{\rvert}
+\DeclarePairedDelimiter{\pair}{\leftdelim}{\rightdelim}
+\newcommand{\bqty}[1]{\left[ #1 \right]}
+\newcommand{\Bqty}[1]{\left\{ #1 \right\}}
+\newcommand{\fps}[1]{{\left\llbracket #1 \right\rrbracket}}
+"""
+
+
+def projection_json(source: str) -> tuple[int, dict | None, dict | None]:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp)
+        macros = project / "styles" / "macros"
+        macros.mkdir(parents=True)
+        (project / "bin").mkdir()
+        (project / "bin" / "generate-mathjax-config.py").write_text(
+            GENERATOR.read_text()
+        )
+        (macros / "mathjax-sources.txt").write_text("semantic.tex\n")
+        (macros / "semantic.tex").write_text(source)
+        out = project / "out"
+        completed = subprocess.run(
+            [
+                sys.executable,
+                str(project / "bin" / "generate-mathjax-config.py"),
+                "--out-dir",
+                str(out),
+            ],
+            cwd=project,
+            capture_output=True,
+            text=True,
+        )
+        return (
+            completed.returncode,
+            json.loads((out / "mathjax-macros.json").read_text())
+            if (out / "mathjax-macros.json").is_file()
+            else None,
+            json.loads((out / "mathjax-paired-delimiters.json").read_text())
+            if (out / "mathjax-paired-delimiters.json").is_file()
+            else None,
+        )
+
+
+def test_effective_declarations_and_native_delimiters() -> None:
+    expected = {
+        "vcentcolon": "\\vcentercolon",
+        "coloneqq": "\\vcentcolon\\mathrel{\\mkern-1.2mu}=",
+        "qed": "\\quad\\blacksquare",
+        "AA": "{\\mathbf{A}}",
+        "vector": ["\\mathbf{#1}", 1],
+        "qedsymbol": "\\ensuremath{\\blacksquare}",
+        "limfoo": "\\operatorname*{limfoo}",
+        "foo": "A",
+        "dependent": "\\foo",
+        "renewed": "B",
+        "optional": ["#1", 1, "{a[b]}"],
+        "defaultdep": "D",
+        "optionaldep": ["#1", 1, "\\defaultdep"],
+        "leftdelim": "\\lvert",
+        "rightdelim": "\\rvert",
+        "bqty": ["\\left[ #1 \\right]", 1],
+        "Bqty": ["\\left\\{ #1 \\right\\}", 1],
+        "fps": ["{\\left\\llbracket #1 \\right\\rrbracket}", 1],
+    }
+    code, actual, pairs = projection_json(SEMANTIC_DECLARATIONS)
+    if code != 0:
+        fail("effective declarations and native delimiters project", f"exit {code}")
+        return
+    if actual != expected:
+        fail("effective declarations keep their meaning", repr(actual))
+        return
+    if pairs != {"pair": ["\\lvert", "\\rvert"]}:
+        fail("native paired delimiters resolve endpoint aliases", repr(pairs))
+        return
+    check(
+        "effective declarations and native delimiter endpoint aliases project faithfully"
+    )
+
+
+def test_template_projection_is_repeatable() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp)
+        template = project / "mathjax-config.html"
+        out = project / "out"
+        template.write_text("window.MathJax = { tex: {\n  macros: {},\n} };\n")
+        command = [
+            sys.executable,
+            str(GENERATOR),
+            "--out-dir",
+            str(out),
+            "--mathjax-config",
+            str(template),
+        ]
+        first = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        if first.returncode != 0:
+            fail("the first template projection completes", first.stderr)
+            return
+        first_text = template.read_text()
+        second = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        second_text = template.read_text()
+        if (
+            second.returncode == 0
+            and first_text.count("pairedDelimiters") == 1
+            and second_text == first_text
+        ):
+            check("repeated template projection keeps one native paired-delimiter entry")
+        else:
+            fail(
+                "repeated template projection keeps one native paired-delimiter entry",
+                second.stderr or second_text[-1000:],
+            )
+
+
+def test_invalid_renewals_and_incomplete_declarations_are_rejected() -> None:
+    for source in (
+        "\\renewcommand{\\genuinelyunknown}{B}",
+        "\\newcommand{\\foo}{A}\\newcommand{\\foo}{B}",
+        "\\newcommand{\\AA}{B}",
+    ):
+        code, _, _ = projection_json(source)
+        if code != 1:
+            fail("invalid declarations are rejected", f"{source!r} returns {code}")
+            return
+    code, _, _ = projection_json("\\newcommand{\\broken}{abc\n")
+    if code != 1:
+        fail("incomplete declarations are rejected", f"exit {code}")
+        return
+    check(
+        "invalid renewals, repeated new declarations and incomplete declarations are rejected"
+    )
+
+
 def test_a_definition_without_a_projection_stops_the_generator() -> None:
     module = generator_module()
     cases = {
@@ -921,7 +1068,6 @@ def test_a_definition_without_a_projection_stops_the_generator() -> None:
         "\\gdef\\global{x}": "\\global",
         "\\let\\copied\\alpha": "\\copied",
         "\\DeclareRobustCommand{\\robust}{x}": "\\robust",
-        "\\DeclarePairedDelimiter{\\pair}{(}{)}": "\\pair",
     }
     for source, name in cases.items():
         text = f"\\newcommand{{\\fine}}{{y}}\n\n{source}\n"
@@ -1005,9 +1151,69 @@ QTY_CASES = {
 DELIMITER_CASES = {
     "\\ceiling{\\frac ab}": "{\\left\\lceil\\frac ab\\right\\rceil}",
     "\\intvl{\\frac ab}": "\\left[\\frac ab\\right]",
+    "\\bqty{\\frac ab}": "\\left[\\frac ab\\right]",
+    "\\Bqty{\\frac ab}": "\\left\\{\\frac ab\\right\\}",
     "\\rising{x}{\\frac ab}": "\\left(x\\right)^{\\left(\\frac ab\\right)}",
     "\\falling{x}{\\frac ab}": "\\left(x\\right)_{\\left(\\frac ab\\right)}",
 }
+
+DIRECT_DELIMITER_BODIES = {
+    **dict.fromkeys(
+        (
+            "abs cardinality determinant elementorder subgroupindex setmeasure "
+            "totalvariation multiindexsize lengthof linearsystem realization "
+            "gradeddegree underlyingspace operatorabs divisorsupport partitionmesh"
+        ).split(),
+        r"{\left\lvert {#1} \right\rvert}",
+    ),
+    **dict.fromkeys(("entrymatrix", "norm"), r"{\left\lVert {#1} \right\rVert}"),
+    "disc": r"{\operatorname{disc}\left( {#1} \right)}",
+    "normm": r"{\left\lVert \left\lVert {#1} \right\rVert\right\rVert}",
+    "pnorm": r"{\left\lVert {#1} \right\rVert}_{#2}",
+    "adjoin": r"{\left[ \scriptstyle {#1} \right]}",
+    **dict.fromkeys(("polynomialring", "htyclass"), r"{\left[ {#1} \right]}"),
+    "bracket": r"\left\langle #1 \right\rangle",
+    "generators": r"\left\langle{#1}\right\rangle",
+    **dict.fromkeys(("sqgens", "freeon"), r"\left[ {#1} \right]"),
+    "ceiling": r"{\left\lceil #1 \right\rceil}",
+    "floor": r"{\left\lfloor #1 \right\rfloor}",
+    "fps": r"{\left\llbracket #1 \right\rrbracket}",
+    "functionfield": r"{\left( {#1} \right)}",
+    "mappingclassgroup": r"{\MCG \left( {#1} \right)}",
+    "inner": r"{\left\langle {#1},~{#2} \right\rangle}",
+    "invert": r"{\left[ {\scriptstyle \frac{1}{#1}} \right]}",
+    "localize": r"\left[ {\scriptstyle \inverseof{#1}} \right]",
+    "primelocalize": r"\left[ {\scriptstyle \inverseof{\left( {#1}^c \right)}} \right]",
+    "fls": (
+        r"{\mathopen{\left(\vphantom{#1}\right.}\mkern-5mu"
+        r"\left( #1 \right)\mkern-5mu\mathclose{\left.\vphantom{#1}\right)}}"
+    ),
+    "poisbrack": r"{\left\{ {#1},~{#2} \right\}}",
+    "jacobsonrad": r"{J \left( {#1} \right)}",
+    "sheafify": r"\left( #1 \right)^{\scriptscriptstyle \mathrm{sh}}",
+    "skel": r"{{}^{\left( #1 \right)}}",
+    "transp": r"{\, {}^{t}{\left( #1 \right)}}",
+    "shift": r"{\Sigma^{\scriptstyle\left[ #2 \right]} #1}",
+    **dict.fromkeys(("freezmod", "zadjoin"), r"\ZZ\left[ {#1} \right]"),
+    **dict.fromkeys(("evaluated", "restricted"), r"{\left. {#1} \right\rvert}"),
+    "restrictionof": r"{\left.{{#1}} \right|_{{#2}}}",
+    "theset": r"\left\{{#1}\right\}",
+    "thevector": r"{\left[ {#1} \right]}",
+    "mltext": r"\left\{\begin{array}{c}#1\end{array}\right\}",
+    "multinomial": r"\left(\!\!{#1}\!\!\right)",
+    "realpart": r"{\mathcal{Re}\left( {#1} \right)}",
+    "qsymb": r"{\left( {#1} \over {#2} \right)}",
+    "kx": r"k\left[ x_1, \cdots, x_{#1} \right]",
+    "integerpart": r"\left[ {#1}\right]",
+    "nerve": r"{\mathcal{N}\left( {#1} \right)}",
+    "multichoose": r"{\left(\kern-.3em\left(\genfrac{}{}{0pt}{}{#1}{#2}\right)\kern-.3em\right)}",
+    "qty": r"\left( #1 \right)",
+    **dict.fromkeys(("intvl", "bqty"), r"\left[ #1 \right]"),
+    "Bqty": r"\left\{ #1 \right\}",
+    "bimods": r"\left( {#1}, {#2} \right)\dash\mathsf{biMod}",
+    "inftycatn": r"{\underset{\left( \infty, {#1} \right)}{\Cat}}",
+}
+TALL_DELIMITER_ARGUMENT = r"\dfrac{a}{\dfrac{b}{c}}"
 
 SHIM_CASES = {
     "\\coloneqq": "\\vcentcolon\\mathrel{\\mkern-1.2mu}=",
@@ -1095,43 +1301,75 @@ def test_mathjax_typesets_each_delimiter_and_shim_as_pdflatex() -> None:
     generator, the call and its LaTeX meaning give the same pdflatex page, and
     the call with the macros of the preview template gives the same MathJax
     page as that meaning."""
+    macros = generated_macros()
+    direct_names = {
+        name
+        for name, value in macros.items()
+        if r"\left" in (value if isinstance(value, str) else value[0])
+        and r"\right" in (value if isinstance(value, str) else value[0])
+    }
+    if direct_names != DIRECT_DELIMITER_BODIES.keys():
+        fail(
+            "direct delimiter fixture coverage",
+            f"missing: {sorted(direct_names - DIRECT_DELIMITER_BODIES.keys())}; "
+            f"no longer growing: {sorted(DIRECT_DELIMITER_BODIES.keys() - direct_names)}",
+        )
+    else:
+        check(f"all {len(direct_names)} directly growing delimiter macros have fixtures")
+
     cases = {
         **QTY_CASES,
         **DELIMITER_CASES,
         **SHIM_CASES,
-        **qty_macro_cases(generated_macros()),
+        **qty_macro_cases(macros),
     }
-    calls, meanings = list(cases), list(cases.values())
+    fixed_cases: dict[str, str] = {}
+    for name, body in DIRECT_DELIMITER_BODIES.items():
+        count = max(int(n) for n in re.findall(r"#([1-9])", body))
+        for slots in [*({n} for n in range(count)), set(range(count))]:
+            args = [TALL_DELIMITER_ARGUMENT if n in slots else "x" for n in range(count)]
+            call = "\\" + name + "".join(f"{{{arg}}}" for arg in args)
+            meaning = body
+            for number, arg in enumerate(args, start=1):
+                meaning = meaning.replace(f"#{number}", arg)
+            cases[call] = meaning
+            if len(slots) == count:
+                if name == "qsymb":
+                    fixed_cases[call] = rf"{{( \frac{{{args[0]}}}{{{args[1]}}} )}}"
+                else:
+                    fixed = re.sub(r"\\(?:left|right)\s*\.", "", meaning)
+                    fixed_cases[call] = re.sub(r"\\(?:left|right)\b\s*", "", fixed)
+
+    formulas = list(dict.fromkeys([*cases, *cases.values(), *fixed_cases.values()]))
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
         (tmp_dir / "latex").mkdir()
         (tmp_dir / "mathjax").mkdir()
-        mathjax = mathjax_pages(calls + meanings, tmp_dir / "mathjax")
+        mathjax = mathjax_pages(formulas, tmp_dir / "mathjax")
         if isinstance(mathjax, str):
             fail("MathJax pages of the delimiters and shims", mathjax[-2000:])
             return
-        latex = pdflatex_pages(calls + meanings, tmp_dir / "latex")
+        latex = pdflatex_pages(formulas, tmp_dir / "latex")
     if isinstance(latex, str):
         fail("pdflatex pages of the delimiters and shims", latex[-2000:])
         return
-    count = len(calls)
-    if len(latex) != 2 * count:
-        fail(
-            "pdflatex pages of the delimiters and shims",
-            f"{len(latex)} pages for {2 * count} formulas",
-        )
-        return
-    for index, (call, meaning) in enumerate(cases.items()):
-        if latex[index] == latex[count + index]:
-            check(f"{call} and {meaning} give the same pdflatex page")
-        else:
-            fail(
-                f"{call} and {meaning} give the same pdflatex page", "the pages differ"
-            )
-        if mathjax[index] == mathjax[count + index]:
-            check(f"{call} and {meaning} give the same MathJax page")
-        else:
-            fail(f"{call} and {meaning} give the same MathJax page", "the pages differ")
+    for engine, pages in (("pdflatex", latex), ("MathJax", mathjax)):
+        if len(pages) != len(formulas):
+            fail(f"{engine} delimiter pages", f"{len(pages)} pages for {len(formulas)} formulas")
+            continue
+        rendered = dict(zip(formulas, pages, strict=True))
+        for call, meaning in cases.items():
+            label = f"{call} and {meaning} give the same {engine} page"
+            if rendered[call] == rendered[meaning]:
+                check(label)
+            else:
+                fail(label, "the pages differ")
+            if call in fixed_cases:
+                label = f"{call} rejects fixed-size delimiters in {engine}"
+                if rendered[meaning] != rendered[fixed_cases[call]]:
+                    check(label)
+                else:
+                    fail(label, "the growing and fixed-size pages are identical")
 
 
 def main() -> None:
@@ -1154,6 +1392,9 @@ def main() -> None:
     test_readme_reference_lists_each_definition_of_the_macro_files()
     test_parameterised_definitions_reach_the_projection()
     test_optional_default_reaches_each_projection()
+    test_effective_declarations_and_native_delimiters()
+    test_template_projection_is_repeatable()
+    test_invalid_renewals_and_incomplete_declarations_are_rejected()
     test_a_definition_without_a_projection_stops_the_generator()
     test_projection_typesets_as_the_latex_definition()
     test_mathjax_typesets_each_delimiter_and_shim_as_pdflatex()

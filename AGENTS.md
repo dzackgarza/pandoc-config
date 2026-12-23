@@ -511,7 +511,7 @@ Plus domain files: categories, spectral, tikz, environments.
 - **dzg-mathjax.sty**: MathJax subset for Obsidian (tiers 1-2 only)
 - **preambles/**: Shared preamble fragments (loaded via \input by .sty files)
 - **templates/**: Document templates and starters (KOMA-Script, AMS, pandoc)
-- **bin/*.lua**: Pandoc filters (tikzcd, callouts, image handling)
+- **filters/*.lua**: Pandoc filters (tikzcd, callouts, image handling)
 - **tests/**: Comprehensive test suite verifying all macros compile
 
 See subdirectory READMEs for detailed documentation.
