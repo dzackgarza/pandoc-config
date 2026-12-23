@@ -5,6 +5,123 @@ All notable changes to pandoc-config. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). `just release`
 generates this file from the commit history with git-cliff.
 
+## [3.0.0] - 2026-12-23
+
+### Features
+
+- *(templates)* a macro template for each Pandoc writer that renders TeX math (8546012)
+- compile-html builds note HTML; stripmacros reads the current macros (#4) (e752fbc)
+- **BREAKING** *(macros)* one name per meaning for \bar, \hat, \div, \ss, \Sp, \diagonal (#10) (b0bf6dc)
+- *(macros)* each Pandoc writer gets the expansion of the macros (29e627c)
+- *(figures)* add bb-cusps/fco2 object for F_{Co,2} Baily-Borel boundary (c394e2f)
+- *(pandoc)* select the PDF writer and resolve project inputs (4c8dcf6)
+- *(macros)* define the NOT-9 house delimiter API (0d9d3a9)
+
+### Fixes
+
+- compile-html aligns each display; the HTML display escapes markup (#4) (17f2204)
+- *(macros)* each MathJax-safe macro uses only commands that MathJax defines (6f85d45)
+- *(templates)* research_draft and research_paper keep the native \tilde (#24) (d4e7165)
+- *(compile-html)* each figure that does not compile fails the build (367f544)
+- *(macros)* \det, \mod, \mid, \boldsymbol and \qed keep their native definitions (#25) (fd75c47)
+- *(filters)* hide_solutions use pandoc.List and pandoc.log (#1) (249c733)
+- *(tikzcd)* the filter uses pandoc.system and pandoc.path and states its protocol in code (#1) (f99b89b)
+- *(mathjax)* parse the macro files with pylatexenc (#1) (eb5392d)
+- *(mathjax)* project \def with parameters, paired delimiters and defaults (#28) (1bceeea)
+- *(just)* run the MathJax generator in the project environment (0b696aa)
+- *(mathjax)* project \qty through the paired delimiters of mathtools (4973461)
+- *(mathjax)* \vcentcolon is the \vcentercolon of MathJax mathtools (c94f831)
+- *(mathjax)* \qty is \left( #1 \right) in the PDF and in MathJax (e62fc0a)
+- *(macros)* each delimiter grows with its content (856ec3a)
+- *(templates)* reserve the outer margin for research annotations (b04a2d1)
+- *(styles)* error in \ctikzsvg when kpsewhich does not resolve figure (7738f30)
+- *(macros)* project effective declarations and native delimiters (63766c9)
+
+### Refactoring
+
+- *(filters)* convert_amsthm_envs loads no utilities.lua (#1) (dca9679)
+- *(filters)* MathJax typesets \coloneqq; the filter keeps only the tag rule (#1) (867aad8)
+
+### Documentation
+
+- point agents to the shared math container (67c6b98)
+- *(macros)* \AA, \SS, \ae, \vector and \hyp are declared overrides of native commands (#26) (2bfb71c)
+- *(readme)* name the source and the delta of each copied file (#1) (e9568be)
+- *(agents)* dynkin-diagrams draws the named types; dzg-coxeter the hyperbolic ones (#1) (b6d297a)
+- *(agents)* the sterk-cusp-cover objects are drawn with dzg-coxeter (#1) (dcf2807)
+- *(macros)* \U and \Bbb are declared MathJax overrides (#27) (bb5e168)
+- *(bib)* cite Schulze-Pillot on genera of representations (72d18bf)
+- add Spec Kit constitution and specs for the publishing pipeline (3b324c5)
+
+### Tests
+
+- the plain-clone test moves its scratch clone to the trash (d1ec2f7)
+- the note HTML build and stripmacros against the current layout (red) (e656873)
+- \diagonal keeps the symbol that follows it (#10) (3116dcd)
+- a display of a note is an align* body in compile-html (red) (af7989f)
+- the HTML display of convert_math_delimiters escapes markup (red) (e99fbe9)
+- a macro whose expansion MathJax does not define fails (red) (1e84f6d)
+- *(compile-html)* a figure whose imported part does not compile fails the build (red) (4899330)
+- *(macros)* the projection leaves \det and \mod to MathJax (red, #25) (197ca43)
+- *(macros)* the tree overrides only the native commands that the README declares (red, #26) (c9c73c4)
+- *(filters)* hide_solutions folds and drops proof blocks (red, #1) (08b8797)
+- *(filters)* tikzcd writes its figure cache at a path with a space (red, #1) (9e86c8b)
+- *(filters)* tikz path checks print no matched file names (#1) (1cf543d)
+- *(mathjax)* compile-html math with \coloneqq typesets (#1) (14396ef)
+- *(macros)* the check also compares each projected name with MathJax (red, #27) (56a9ac9)
+- *(readme)* the reference lists each definition of the macro files (red, #1) (320481d)
+- *(mathjax)* the projection holds \def with parameters, paired delimiters and defaults (red, #28) (dd2b381)
+- *(mathjax)* \qty, its users and the shims typeset as pdflatex does (red) (5e700fe)
+- *(mathjax)* a MathJax page with an undefined command is no page (red) (bca323e)
+- *(mathjax)* \qty is parentheses that grow with their content (red) (96f8224)
+- *(mathjax)* each delimiter of the macro tree grows with its content (red) (fd31f11)
+- *(macros)* reproduce canonical projection semantic gaps (ec3d936)
+
+### Maintenance
+
+- delete the unused base64.lua and ankdown_bk.py (#1) (7712390)
+- *(bib)* publish current Zotero library export (cf4b308)
+- *(bib)* publish regenerated Zotero bibliography (e64a7ac)
+- *(bib)* publish Fujino and CKM references (27f4ad8)
+- *(bib)* publish current Zotero export (027efdf)
+- *(bib)* publish current Zotero export with Hain notes (cf856db)
+- *(bib)* publish Hain citation key correction (48315f3)
+- *(bib)* publish Bergh classifying stacks reference (844cb95)
+- host the canonical macro acceptance suite (25f463a)
+- execute the macro acceptance job directly (9975cc7)
+- install Pandoc with the math-method option (8b92f5e)
+- install poppler-utils for the hosted acceptance suite (ff9e885)
+- enforce issue acceptance on completed closures [skip ci] (1dea545)
+- use shared negative-only closure investigation [skip ci] (a3ca75c)
+
+### Other
+
+- Relax emphatic wording in AGENTS.md (4e373c5)
+- Check generated macro files against the generator at commit time (68159e8)
+- Check that figure files load no libraries at commit time (fbbca1f)
+- Remove bin/ankdown.py; ankdown-for-math builds the Anki cards (cc57413)
+- Document the migration to issue-owned Spec Kit plans (0193e09)
+- Refresh generated Zotero bibliography export (50e0155)
+- Refresh generated Zotero bibliography export (e8d1176)
+- Preserve the five Inkscape PDF figures with their LaTeX overlays (287f9c1)
+- Reserve public Just recipes for focused tests (56487a0)
+- Document standalone TikZ formulas and centered figure inputs (f7846f6)
+- Compile centered figure inputs outside their manuscript layout (0216a4f)
+- Define the shared TikZ authoring policy and render attributed diagram fences (0b01d1e)
+- Ground diagram conventions in drafting, revision, and reuse (64db88a)
+- Separate shared drawings from manuscript figure references (6b2ba95)
+- Compile local TikZ image targets and preserve each figure occurrence (e23cb96)
+- Keep the local bibliography export, Spec Kit scaffold and figure source before the merge of main (0a56a8b)
+- Test all growing delimiter macros in MathJax and pdfLaTeX (#38) (896620c)
+- Publish current Zotero bibliography export (17c0b86)
+- Document standalone TikZ formulas and centered figure inputs (9034a6e)
+- Compile centered figure inputs outside their manuscript layout (5f7df5f)
+- Define the shared TikZ authoring policy and render attributed diagram fences (dd3d790)
+- Ground diagram conventions in drafting, revision, and reuse (022f4be)
+- Separate shared drawings from manuscript figure references (4be0e4c)
+- Compile local TikZ image targets and preserve each figure occurrence (56cf73a)
+- Record each step of an input file lookup for zettlr-pandoc (protocol 4) (9c0163f)
+
 ## [2.0.0] - 2026-11-25
 
 ### Features
@@ -208,8 +325,8 @@ generates this file from the commit history with git-cliff.
 - reproduce captionless theorem-table compilation failure (c0259b5)
 - run MathJax generator contract in the full test gate (#21) (cb5da57)
 - run the issue #17 regression through the compile-pandoc recipe (843e24d)
-- specify the cross-project staleness report (#2) (7952121)
 - a plain git clone gives Git LFS pointers in place of the figures (#15) (2130648)
+- specify the cross-project staleness report (#2) (7952121)
 
 ### Maintenance
 
@@ -308,6 +425,7 @@ generates this file from the commit history with git-cliff.
 - Refactor render_figures.py to support single file rendering (fa739be)
 - Save (242d757)
 
+[3.0.0]: https://github.com/dzackgarza/pandoc-config/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/dzackgarza/pandoc-config/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/dzackgarza/pandoc-config/tree/v1.0.0
 
