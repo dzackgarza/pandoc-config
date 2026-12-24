@@ -32,7 +32,7 @@ with its status.
    (`_test-macros`), MathJax generator and projections (`_test-mathjax-generator`), MathJax
    typesetting of every generated macro (`_test-mathjax-macros`), standalone templates
    (`_test-templates`), TikZ vocabulary and figure objects (`_test-tikz`), the tikzcd filter
-   (`_test-tikz-filter`), cache paths with spaces (`_test-tikz-paths`), the Lamport-proof
+   and cache paths with spaces (`_test-tikz-filter`), the Lamport-proof
    filter (`_test-lamport-proof`), wikilinks (`_test-wikilinks`), math delimiters
    (`_test-math-delimiters`), poset layout (`_test-posets`), the `compile-pandoc` recipe
    (`_test-compile-pandoc`), `compile-html` (`_test-compile-html`), solution hiding

@@ -20,7 +20,7 @@ export PANDOC_DIR := home_dir() / ".pandoc"
 export TEXINPUTS := ".:" + home_dir() + "/.pandoc/styles//:" + home_dir() + "/.pandoc/macros//:" + home_dir() + "/.pandoc/config//:" + home_dir() + "/.pandoc:" + home_dir() + "/.pandoc/figures:" + env_var_or_default("TEXINPUTS", "")
 
 # The area tests of the full suite. Each is independent of the others, so test-ci runs them side by side.
-test_suites := "_test-mathjax _test-macros _test-templates _test-tikz _test-tikz-filter _test-tikz-paths _test-lamport-proof _test-wikilinks _test-math-delimiters _test-posets _test-compile-pandoc _test-compile-html _test-hide-solutions _test-stripmacros _test-theorem-tables _test-plain-clone _test-staleness-report"
+test_suites := "_test-mathjax _test-macros _test-templates _test-tikz _test-tikz-filter _test-lamport-proof _test-wikilinks _test-math-delimiters _test-posets _test-compile-pandoc _test-compile-html _test-hide-solutions _test-stripmacros _test-theorem-tables _test-plain-clone _test-staleness-report"
 
 [doc("Compile a Markdown file to a PDF in a sandbox, show it in zathura and compile it again at each change")]
 [script("bash")]
@@ -602,10 +602,6 @@ _test-mathjax-macros:
 [doc("Test the tikzcd filter through the Pandoc JSON AST and the DOM of the HTML")]
 _test-tikz-filter:
   uv run "{{source_directory()}}/tests/test-tikz-filter.py"
-
-[doc("Test that the tikzcd filter writes its figure cache at a path with a space")]
-_test-tikz-paths:
-  bash "{{source_directory()}}/tests/test-tikz-paths.sh"
 
 [doc("Test Lamport-style proof parsing, numbering, references, and LaTeX output")]
 _test-lamport-proof:

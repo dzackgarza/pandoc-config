@@ -1034,7 +1034,9 @@ def test_template_projection_is_repeatable() -> None:
             and first_text.count("pairedDelimiters") == 1
             and second_text == first_text
         ):
-            check("repeated template projection keeps one native paired-delimiter entry")
+            check(
+                "repeated template projection keeps one native paired-delimiter entry"
+            )
         else:
             fail(
                 "repeated template projection keeps one native paired-delimiter entry",
@@ -1101,43 +1103,29 @@ PROJECTED_LATEX_CASES = {
 }
 
 
-def page_image(formula: str, tmp_dir: Path) -> bytes:
-    (tmp_dir / "page.tex").write_text(
-        "\\documentclass{article}\\usepackage{dzg-unified}\\pagestyle{empty}\n"
-        f"\\begin{{document}}${formula}$\\end{{document}}\n"
-    )
-    env = os.environ.copy()
-    env["TEXINPUTS"] = TEXINPUTS
-    subprocess.run(
-        ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "page.tex"],
-        capture_output=True,
-        text=True,
-        cwd=tmp_dir,
-        env=env,
-        check=True,
-    )
-    subprocess.run(
-        ["pdftoppm", "-png", "-r", "300", "-singlefile", "page.pdf", "page"],
-        cwd=tmp_dir,
-        check=True,
-    )
-    return (tmp_dir / "page.png").read_bytes()
-
-
 def test_projection_typesets_as_the_latex_definition() -> None:
     """pdflatex gives the same page for a macro of dzg-unified and for its projected expansion."""
     macros = generated_macros()
+    cases: dict[str, str] = {}
     for name, arguments in PROJECTED_LATEX_CASES.items():
-        body, count = macros[name]
-        expanded = body
+        expanded, count = macros[name]
+        call = "\\" + name + "".join(f"{{{argument}}}" for argument in arguments)
+        if count != len(arguments):
+            fail(f"{call} has as many arguments as its projection", f"it takes {count}")
+            continue
         for number, argument in enumerate(arguments, start=1):
             expanded = expanded.replace(f"#{number}", argument)
-        call = "\\" + name + "".join(f"{{{argument}}}" for argument in arguments)
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_dir = Path(tmp)
-            defined = page_image(f"a{call}b", tmp_dir)
-            projected = page_image(f"a{expanded}b", tmp_dir)
-        if count == len(arguments) and defined == projected:
+        cases[call] = expanded
+    with tempfile.TemporaryDirectory() as tmp:
+        pages = pdflatex_pages([*cases, *cases.values()], Path(tmp))
+    if isinstance(pages, str):
+        fail("pdflatex pages of the projections", pages[-2000:])
+        return
+    defined, projected = pages[: len(cases)], pages[len(cases) :]
+    for (call, expanded), left, right in zip(
+        cases.items(), defined, projected, strict=True
+    ):
+        if left == right:
             check(f"{call} and its projection give the same pdflatex page")
         else:
             fail(f"{call} and its projection give the same pdflatex page", expanded)
@@ -1253,9 +1241,14 @@ def qty_macro_cases(macros: dict) -> dict[str, str]:
 
 
 def pdflatex_pages(formulas: list[str], tmp_dir: Path) -> list[bytes] | str:
-    pages = "\\newpage\n".join(f"$a {formula} b$\n" for formula in formulas)
+    """One image per formula, of the page cropped to it: a whole page is blank paper
+    that takes 10 times as long to draw."""
+    pages = "".join(
+        f"\\begin{{preview}}$a {formula} b$\\end{{preview}}\n" for formula in formulas
+    )
     (tmp_dir / "pages.tex").write_text(
         "\\documentclass{article}\\usepackage{dzg-unified}\\pagestyle{empty}\n"
+        "\\usepackage[active,tightpage]{preview}\n"
         f"\\begin{{document}}\n{pages}\\end{{document}}\n"
     )
     env = os.environ.copy()
@@ -1315,7 +1308,9 @@ def test_mathjax_typesets_each_delimiter_and_shim_as_pdflatex() -> None:
             f"no longer growing: {sorted(DIRECT_DELIMITER_BODIES.keys() - direct_names)}",
         )
     else:
-        check(f"all {len(direct_names)} directly growing delimiter macros have fixtures")
+        check(
+            f"all {len(direct_names)} directly growing delimiter macros have fixtures"
+        )
 
     cases = {
         **QTY_CASES,
@@ -1327,7 +1322,9 @@ def test_mathjax_typesets_each_delimiter_and_shim_as_pdflatex() -> None:
     for name, body in DIRECT_DELIMITER_BODIES.items():
         count = max(int(n) for n in re.findall(r"#([1-9])", body))
         for slots in [*({n} for n in range(count)), set(range(count))]:
-            args = [TALL_DELIMITER_ARGUMENT if n in slots else "x" for n in range(count)]
+            args = [
+                TALL_DELIMITER_ARGUMENT if n in slots else "x" for n in range(count)
+            ]
             call = "\\" + name + "".join(f"{{{arg}}}" for arg in args)
             meaning = body
             for number, arg in enumerate(args, start=1):
@@ -1355,7 +1352,10 @@ def test_mathjax_typesets_each_delimiter_and_shim_as_pdflatex() -> None:
         return
     for engine, pages in (("pdflatex", latex), ("MathJax", mathjax)):
         if len(pages) != len(formulas):
-            fail(f"{engine} delimiter pages", f"{len(pages)} pages for {len(formulas)} formulas")
+            fail(
+                f"{engine} delimiter pages",
+                f"{len(pages)} pages for {len(formulas)} formulas",
+            )
             continue
         rendered = dict(zip(formulas, pages, strict=True))
         for call, meaning in cases.items():

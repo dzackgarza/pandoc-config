@@ -381,7 +381,7 @@ The filter loads no other Lua file of this repository.
 - **The processes.** lualatex (`--shell-escape`, with `TEXINPUTS` the
   folder of the document, `FIGURE_STYLES_DIR//` and `FIGURES_SOURCE_DIR//`)
   and pdf2svg run through `pandoc.system.command`, with no shell, so a path
-  with a space is one argument (`tests/test-tikz-paths.sh`). Their output is
+  with a space is one argument (`test_cache_only` in `tests/test-tikz-filter.py`). Their output is
   captured: stdout of the filter is its document, and a TeX log in it would
   break a later `pandoc -f latex` of the output.
 - **The failure markers, on stderr.** For each `! message` of the TeX log
