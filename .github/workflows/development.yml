@@ -4,6 +4,11 @@ name: Development
   workflow_dispatch: null
 permissions:
   contents: read
+env:
+  # Full TeX Live 2026, every package and no documentation. This image is the
+  # source of the tree and its digest is the cache key; change the digest to
+  # move to a newer TeX Live.
+  TEXLIVE_IMAGE: texlive/texlive@sha256:24face11dc1c64a6e650356a90ea8624d28ebabd83c2d5d7e4f611816d204b68
 jobs:
   test-ci:
     runs-on: ubuntu-latest
@@ -11,9 +16,28 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
         fetch-depth: 0
-    - uses: TeX-Live/setup-texlive-action@eb78d21f41941476d9121e3a0abcab73265c876f
+    - name: Restore TeX Live
+      id: texlive
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
-        packages: scheme-full
+        path: ~/texlive
+        key: texlive-${{ runner.os }}-${{ env.TEXLIVE_IMAGE }}
+    # GitHub drops a cache nobody has read for seven days. Installing the full
+    # scheme from CTAN then takes about 20 minutes; copying it out of the image
+    # takes a few.
+    - name: Copy TeX Live out of its image
+      if: steps.texlive.outputs.cache-hit != 'true'
+      run: |
+        container=$(docker create "$TEXLIVE_IMAGE")
+        docker cp "$container:/usr/local/texlive/2026" "$HOME/texlive"
+        docker rm "$container"
+    - name: Save TeX Live
+      if: steps.texlive.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ~/texlive
+        key: texlive-${{ runner.os }}-${{ env.TEXLIVE_IMAGE }}
+    - run: echo "$HOME/texlive/bin/x86_64-linux" >> "$GITHUB_PATH"
     - uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d
       with:
         enable-cache: true

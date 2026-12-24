@@ -19,6 +19,9 @@ TOP_LEVEL_DIVISION := env_var_or_default("PANDOC_TOP_LEVEL_DIVISION", "default")
 export PANDOC_DIR := home_dir() / ".pandoc"
 export TEXINPUTS := ".:" + home_dir() + "/.pandoc/styles//:" + home_dir() + "/.pandoc/macros//:" + home_dir() + "/.pandoc/config//:" + home_dir() + "/.pandoc:" + home_dir() + "/.pandoc/figures:" + env_var_or_default("TEXINPUTS", "")
 
+# The area tests of the full suite. Each is independent of the others, so test-ci runs them side by side.
+test_suites := "_test-mathjax _test-macros _test-templates _test-tikz _test-tikz-filter _test-tikz-paths _test-lamport-proof _test-wikilinks _test-math-delimiters _test-posets _test-compile-pandoc _test-compile-html _test-hide-solutions _test-stripmacros _test-theorem-tables _test-plain-clone _test-staleness-report"
+
 [doc("Compile a Markdown file to a PDF in a sandbox, show it in zathura and compile it again at each change")]
 [script("bash")]
 [private]
@@ -550,7 +553,8 @@ _test-plain-clone:
 
 [doc("Regenerate the README reference, then run all tests (macros, templates, tikz compilation, filter, poset layout)")]
 [private]
-test: readme-reference _test-mathjax-generator _test-macros _test-mathjax-macros _test-templates _test-tikz _test-tikz-filter _test-tikz-paths _test-lamport-proof _test-wikilinks _test-math-delimiters _test-posets _test-compile-pandoc _test-compile-html _test-hide-solutions _test-stripmacros _test-theorem-tables _test-plain-clone _test-staleness-report
+test: readme-reference
+  @just -f "{{justfile()}}" {{test_suites}}
 
 [doc("Run the fast commit check; the commit hook runs this")]
 [private]
@@ -569,9 +573,10 @@ _check-generated-macros:
   uv run --project "{{source_directory()}}" "{{source_directory()}}/bin/generate-mathjax-config.py" >/dev/null
   git -C "{{source_directory()}}" diff --exit-code -- templates/css templates/mathjax-config.html templates/pandoc_revealjs_template.html
 
-[doc("CI gate: the full suite, same as test")]
+[doc("CI gate: the suites of test, one per processor at a time, each with its output kept together")]
 [private]
-test-ci: test
+test-ci: readme-reference
+  parallel --will-cite --group just -f "{{justfile()}}" ::: {{test_suites}}
 
 [doc("Run the fast push check; the push hook runs this")]
 [private]
@@ -586,6 +591,9 @@ test-references:
 [doc("Check generator semantics, embedded template projections and LaTeX compatibility")]
 _test-mathjax-generator:
   cd "{{source_directory()}}" && bun install && uv run tests/test-mathjax-generator.py
+
+[doc("Run both MathJax tests; each installs into node_modules, so they run in this order")]
+_test-mathjax: _test-mathjax-generator _test-mathjax-macros
 
 [doc("Typeset every generated macro in MathJax 4 with ams, mathtools, centernot and stmaryrd")]
 _test-mathjax-macros:
@@ -669,7 +677,7 @@ _ci-setup:
   #!/usr/bin/env bash
   set -euo pipefail
   sudo apt-get update
-  sudo apt-get install -y pdf2svg librsvg2-bin poppler-utils trash-cli graphviz
+  sudo apt-get install -y pdf2svg librsvg2-bin poppler-utils trash-cli graphviz parallel
   dot -V
   if ! [[ "$HOME/.pandoc" -ef "{{source_directory()}}" ]]; then
     ln -sT "{{source_directory()}}" "$HOME/.pandoc"

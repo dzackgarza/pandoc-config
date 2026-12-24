@@ -100,7 +100,8 @@ optimization commit.
 - **FR-003**: Each run MUST record its command, exit status and elapsed time outside Git.
   *Current state: not met.*
 - **FR-004**: `just test` MUST regenerate the README reference and run every area test;
-  `just test-ci` MUST equal `just test`.
+  `just test-ci` MUST run the same area tests as `just test`, side by side, with the output
+  of each test kept together.
 - **FR-005**: `just test-commit` MUST run `_check-generated-macros`, `_check-figure-preambles`
   and the shared Python-profile syntax check; `just test-push` MUST run the shared syntax check
   of outgoing commits. Neither runs the area tests.
