@@ -73,7 +73,7 @@ same figure in LaTeX, HTML, previews and the editor.
 **Why this priority**: Constitution P5 and P6; zettlr-pandoc and pandoc-ssg depend on the filter
 contract.
 
-**Independent Test**: `just _test-tikz-filter` and `just _test-tikz-paths` run the filter
+**Independent Test**: `just _test-tikz-filter` runs the filter
 through the pandoc JSON AST and the HTML DOM, including cache paths with a space; `just
 _test-tikz` compiles the TikZ vocabulary and every figure object.
 

@@ -29,7 +29,10 @@ failed = 0
 
 
 def pandoc_transform(
-    input_path: Path, to_fmt: str, env: dict[str, str] | None = None
+    input_path: Path,
+    to_fmt: str,
+    env: dict[str, str] | None = None,
+    cwd: Path | None = None,
 ) -> subprocess.CompletedProcess:
     """Run the filter: transform markdown into to_fmt."""
     return subprocess.run(
@@ -46,6 +49,7 @@ def pandoc_transform(
         capture_output=True,
         text=True,
         env=env,
+        cwd=cwd,
     )
 
 
@@ -164,89 +168,8 @@ def test_svg_directory() -> None:
         fail("SVG directory exists", f"cannot create {d}")
 
 
-def test_tikzcd_latex() -> None:
-    """LaTeX output: Figure block with Image[width=\\columnwidth]."""
-    path = FIXTURES / "tikzcd" / "input.md"
-
-    def check_ast(doc):
-        return any(
-            b["t"] == "Figure" and figure_has_image_with_width(b)
-            for b in find_blocks(doc)
-        )
-
-    assert_latex("Figure > Image[width=\\columnwidth]", path, check_ast)
-
-
-def test_tikzcd_html() -> None:
-    """HTML output: Div[text-align:center] > Span.tikzcd > Image."""
-    path = FIXTURES / "tikzcd" / "input.md"
-
-    def check_dom(soup):
-        div = soup.find("div", style="text-align:center;")
-        if not div:
-            return False
-        span = div.find("span", class_="tikzcd")
-        if not span:
-            return False
-        return span.find("svg") is not None
-
-    assert_html("div.center > span.tikzcd > svg", path, check_dom)
-
-
-def test_tikzpicture_latex() -> None:
-    """LaTeX output: Figure block with Image[width=\\columnwidth]."""
-    path = FIXTURES / "tikzpicture" / "input.md"
-
-    def check_ast(doc):
-        return any(
-            b["t"] == "Figure" and figure_has_image_with_width(b)
-            for b in find_blocks(doc)
-        )
-
-    assert_latex("Figure > Image[width=\\columnwidth]", path, check_ast)
-
-
-def test_tikzpicture_html() -> None:
-    """HTML output: Div[text-align:center] > Span.tikzpic > svg."""
-    path = FIXTURES / "tikzpicture" / "input.md"
-
-    def check_dom(soup):
-        div = soup.find("div", style="text-align:center;")
-        if not div:
-            return False
-        span = div.find("span", class_="tikzpic")
-        if not span:
-            return False
-        return span.find("svg") is not None
-
-    assert_html("div.center > span.tikzpic > svg", path, check_dom)
-
-
-def test_fenced_div_latex() -> None:
-    """Fenced div with tikzcd: filter processes nested RawBlock, same as top-level."""
-    path = FIXTURES / "fenced-div" / "input.md"
-
-    def check_ast(doc):
-        return any(
-            b["t"] == "Figure" and figure_has_image_with_width(b)
-            for b in find_blocks(doc)
-        )
-
-    assert_latex("Figure > Image[width=\\columnwidth]", path, check_ast)
-
-
-def test_fenced_div_html() -> None:
-    """Fenced div with tikzcd: produces <svg> (filter processes nested RawBlocks)."""
-    path = FIXTURES / "fenced-div" / "input.md"
-
-    def check_dom(soup):
-        return soup.find("svg") is not None
-
-    assert_html("contains <svg>", path, check_dom)
-
-
-def test_multiple_blocks_latex() -> None:
-    """Two tikz blocks in one document → 2 Figure blocks."""
+def test_blocks_latex() -> None:
+    """A top-level tikzcd and a tikzpicture inside a div → 2 Figure blocks with Image[width=\\columnwidth]."""
     path = FIXTURES / "multiple-blocks" / "input.md"
 
     def check_ast(doc):
@@ -257,21 +180,33 @@ def test_multiple_blocks_latex() -> None:
         ]
         return len(figures) == 2
 
-    assert_latex("2 Figure blocks with Image", path, check_ast)
+    assert_latex("2 Figure blocks with Image[width=\\columnwidth]", path, check_ast)
 
 
-def test_multiple_blocks_html() -> None:
-    """Two tikz blocks → 2 <svg> elements."""
+def test_blocks_html() -> None:
+    """HTML output: each block is a centered Div > Span.<kind> > svg, the second inside its div."""
     path = FIXTURES / "multiple-blocks" / "input.md"
 
     def check_dom(soup):
-        return len(soup.find_all("svg")) == 2
+        centered = 'div[style="text-align:center;"] > span'
+        diagram = soup.select(f"{centered}.tikzcd svg")
+        drawing = soup.select(f"div.definition {centered}.tikzpic svg")
+        return (
+            len(soup.find_all("svg")) == 2
+            and len(diagram) == 1
+            and len(diagram[0].find_all("g", id=True)) > 10
+            and len(drawing) == 1
+        )
 
-    assert_html("2 <svg> elements", path, check_dom)
+    assert_html(
+        "tikzcd with the glyphs of its labels, tikzpicture inside its div",
+        path,
+        check_dom,
+    )
 
 
 def test_tikzcode_latex() -> None:
-    """```tikz code block: Figure with Image[width=\\columnwidth]."""
+    """```tikz code block with circuitikz, pgfplots and chemfig: Figure with Image[width=\\columnwidth]."""
     path = FIXTURES / "tikzcode" / "input.md"
 
     def check_ast(doc):
@@ -312,91 +247,12 @@ def test_tikz_snippet_html() -> None:
     assert_html("fenced TikZ snippet produces svg", path, check_dom)
 
 
-TIKZJAX_EXAMPLES = [
-    "plot",
-    "circuitikz",
-    "pgfplots",
-    "chemfig",
-]
-
-
-def test_tikzjax_examples_latex() -> None:
-    """All obsidian-tikzjax examples produce Figure with Image."""
-    for name in TIKZJAX_EXAMPLES:
-        path = FIXTURES / name / "input.md"
-
-        def check_ast(doc):
-            return any(
-                b["t"] == "Figure" and figure_has_image_with_width(b)
-                for b in find_blocks(doc)
-            )
-
-        assert_latex(f"{name}: Figure > Image", path, check_ast)
-
-
-def test_tikzjax_examples_html() -> None:
-    """All obsidian-tikzjax examples produce Div > Span.tikzcode > svg."""
-    for name in TIKZJAX_EXAMPLES:
-        path = FIXTURES / name / "input.md"
-
-        def check_dom(soup):
-            div = soup.find("div", style="text-align:center;")
-            if not div:
-                return False
-            span = div.find("span", class_="tikzcode")
-            if not span:
-                return False
-            return span.find("svg") is not None
-
-        assert_html(f"{name}: div.center > span.tikzcode > svg", path, check_dom)
-
-
-def test_tikzcd_complex_labels_html() -> None:
-    """Complex labels with \\mathrm, ^{}, \\text{} produce valid SVG."""
-    path = FIXTURES / "tikzcd-complex-labels" / "input.md"
-
-    def check_dom(soup):
-        div = soup.find("div", style="text-align:center;")
-        if not div:
-            return False
-        span = div.find("span", class_="tikzcd")
-        if not span:
-            return False
-        svg = span.find("svg")
-        if not svg:
-            return False
-        glyphs = svg.find_all("g", id=True)
-        return len(glyphs) > 10
-
-    assert_html(
-        "complex labels: div.center > span.tikzcd > svg with glyphs", path, check_dom
-    )
-
-
-def test_tikzcd_complex_labels_latex() -> None:
-    """Complex labels with \\mathrm, ^{}, \\text{} produce raw LaTeX output."""
-    path = FIXTURES / "tikzcd-complex-labels" / "input.md"
-
-    def check_raw(cp):
-        return "\\includesvg" in cp.stdout
-
-    cp = pandoc_transform(path, "latex")
-    if cp.returncode != 0:
-        fail(
-            "complex labels: raw LaTeX output",
-            f"filter crashed (rc={cp.returncode}): {cp.stderr.strip()}",
-        )
-        return
-    if check_raw(cp):
-        check("complex labels: raw LaTeX contains \\includesvg")
-    else:
-        fail("complex labels: raw LaTeX output", "no \\includesvg found in output")
-
-
 def test_cache_only() -> None:
-    """TIKZ_CACHE_ONLY=1 never compiles: a miss fails with a marker, a hit renders."""
-    with tempfile.TemporaryDirectory() as work:
-        cache = Path(work) / "cache"
+    """TIKZ_CACHE_ONLY=1 never compiles: a miss fails with a marker, a hit renders.
+
+    The folder of the document and the cache have a space in their path."""
+    with tempfile.TemporaryDirectory(prefix="tikz filter ") as work:
+        cache = Path(work) / "figure cache" / "rendered"
         source = Path(work) / "input.md"
         source.write_text(
             f"\\begin{{tikzcd}} X_{{{uuid.uuid4().hex}}} \\ar[r] & Y \\end{{tikzcd}}\n"
@@ -415,8 +271,24 @@ def test_cache_only() -> None:
                 f"rc={cp.returncode}, svgs={list(cache.glob('*.svg'))}: {cp.stderr.strip()}",
             )
         compiled = pandoc_transform(
-            source, "html", {**os.environ, "SVG_DIR": str(cache)}
+            source, "html", {**os.environ, "SVG_DIR": str(cache)}, Path(work)
         )
+        figures = [list(cache.glob(f"dzgtikz-*.{kind}")) for kind in ("svg", "pdf")]
+        if compiled.returncode == 0 and "<svg" in compiled.stdout and all(figures):
+            check("SVG and PDF are written to a cache path with a space")
+        else:
+            fail(
+                "SVG and PDF are written to a cache path with a space",
+                f"rc={compiled.returncode}, figures={figures}: {compiled.stderr.strip()}",
+            )
+        folders = sorted(p.name for p in Path(work).iterdir() if p.is_dir())
+        if folders == ["figure cache"]:
+            check("the filter makes no folder of its own in the working directory")
+        else:
+            fail(
+                "the filter makes no folder of its own in the working directory",
+                str(folders),
+            )
         cp = pandoc_transform(source, "html", only)
         if compiled.returncode == 0 and cp.returncode == 0 and "<svg" in cp.stdout:
             check("cache-only hit renders the cached figure")
@@ -535,31 +407,10 @@ def main() -> None:
             ],
         ),
         (
-            "tikzcd",
+            "tikzcd and tikzpicture blocks",
             [
-                test_tikzcd_latex,
-                test_tikzcd_html,
-            ],
-        ),
-        (
-            "tikzpicture",
-            [
-                test_tikzpicture_latex,
-                test_tikzpicture_html,
-            ],
-        ),
-        (
-            "fenced div with tikzcd",
-            [
-                test_fenced_div_latex,
-                test_fenced_div_html,
-            ],
-        ),
-        (
-            "multiple blocks",
-            [
-                test_multiple_blocks_latex,
-                test_multiple_blocks_html,
+                test_blocks_latex,
+                test_blocks_html,
             ],
         ),
         (
@@ -586,20 +437,6 @@ def main() -> None:
             "crash handling",
             [
                 test_bad_tikz_crashes,
-            ],
-        ),
-        (
-            "tikz code block (obsidian-tikzjax examples)",
-            [
-                test_tikzjax_examples_latex,
-                test_tikzjax_examples_html,
-            ],
-        ),
-        (
-            "complex labels (math in node labels)",
-            [
-                test_tikzcd_complex_labels_latex,
-                test_tikzcd_complex_labels_html,
             ],
         ),
     ]
