@@ -20,6 +20,15 @@ $endif$
         globalThis.registerStmaryrd(mathjax);
         mathjax.config.tex.packages.push("stmaryrd");
       }
+      // The menu of MathJax 4 sets enableSpeech and enableBraille from its
+      // own settings, and each of them starts the speech worker. A browser
+      // refuses the script of that worker to a page that it read from a
+      // file, so such a page starts none. MathJax 3 has no such settings,
+      // and a process that is no browser (a test of this configuration) has
+      // no location.
+      if (mathjax.version.startsWith("4.") && globalThis.location?.protocol === "file:") {
+        mathjax.config.options.menuOptions = { settings: { speech: false, braille: false } };
+      }
       mathjax.startup.defaultReady();
     }
   },
