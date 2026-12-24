@@ -1,7 +1,5 @@
 GLOBAL_BIB_SOURCE := env_var_or_default("ZOTERO_GLOBAL_BIB", home_dir() / "zotero_global.bib")
 
-GLOBAL_FIGURES_DIR := env_var_or_default("FIGURES_DIR", home_dir() / "figures")
-
 BUILD_DIR_PANDOC := ".build_pandoc"
 BUILD_DIR_TEX := ".build_tex"
 
