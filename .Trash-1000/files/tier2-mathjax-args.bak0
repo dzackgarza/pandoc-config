@@ -1,0 +1,349 @@
+\newcommand{\abs}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\cardinality}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\determinant}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\elementorder}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\subgroupindex}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\setmeasure}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\totalvariation}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\multiindexsize}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\lengthof}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\linearsystem}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\realization}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\gradeddegree}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\underlyingspace}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\operatorabs}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\divisorsupport}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\partitionmesh}[1]{{\left\lvert {#1} \right\rvert}}
+\newcommand{\entrymatrix}[1]{{\left\lVert {#1} \right\rVert}}
+\newcommand{\disc}[1]{{\operatorname{disc}\left( {#1} \right)}}
+\newcommand{\norm}[1]{{\left\lVert {#1} \right\rVert}}
+\newcommand{\normm}[1]{{\left\lVert \left\lVert {#1} \right\rVert\right\rVert}}
+\newcommand{\pnorm}[2]{{\left\lVert {#1} \right\rVert}_{#2}}
+
+\newcommand{\matt}[4]{{ \begin{bmatrix} {#1} & {#2}  \\ {#3} & {#4} \end{bmatrix} }}
+
+\newcommand{\adjoin}[1]{ { \left[ \scriptstyle {#1} \right] } }
+\newcommand{\polynomialring}[1]{ { \left[ {#1} \right] } }
+
+\newcommand{\bracket}[1]{ \left\langle #1 \right\rangle }
+\newcommand{\cyclicgroup}[1]{C_{#1}}
+\newcommand{\generators}[1]{\left\langle{#1}\right\rangle}
+\newcommand{\sqgens}[1]{\left[ {#1} \right]}
+\newcommand{\freeon}[1]{ \left[ {#1} \right]  }
+\newcommand{\dgens}[1]{\generators{\generators{ #1 }}}
+
+\newcommand{\ceiling}[1]{{\left\lceil #1 \right\rceil}}
+\newcommand{\floor}[1]{{\left\lfloor #1 \right\rfloor}}
+
+\newcommand{\bicomplex}[1]{{ {#1}_{\scriptscriptstyle \bullet, \bullet}} }
+\newcommand{\cobicomplex}[1]{ { {#1}^{\scriptscriptstyle \bullet, \bullet}} }
+\newcommand{\chaincomplex}[1]{{ {#1}^{\bullet} }}
+\newcommand{\complex}[1]{{ {#1}_{\scriptscriptstyle \bullet}} }
+
+\newcommand{\descendingfiltration}[1]{{ {#1}_{\bullet} }}
+\newcommand{\ascendingfiltration}[1]{{ {#1}^{\bullet} }}
+
+\newcommand{\ctz}[1]{\, {{\converges{{#1} \to\infty}\longrightarrow 0}} \, }
+
+\newcommand{\fps}[1]{{\left\llbracket #1 \right\rrbracket}}
+\newcommand{\formalpowerseries}[1]{ \fps{#1} }
+\newcommand{\functionfield}[1]{ { \left( {#1} \right) } }
+\newcommand{\rff}[1]{ \functionfield{#1} }
+
+\newcommand{\htyclass}[1]{ { \left[ {#1} \right] } }
+
+\newcommand{\mappingclassgroup}[1]{{\MCG \left( {#1} \right)}}
+
+\newcommand{\ideal}[1]{\mathcal{#1}}
+
+\newcommand{\inner}[2]{{\left\langle {#1},~{#2} \right\rangle}}
+
+\newcommand{\invert}[1]{{ \left[ { \scriptstyle \frac{1}{#1} } \right] }}
+\newcommand{\localize}[1]{ \left[ { \scriptstyle \inverseof{#1} } \right] }
+\newcommand{\plocalize}[1]{\primelocalize{#1}}
+\newcommand{\primelocalize}[1]{ \left[ { \scriptstyle \inverseof{\left( {#1}^c \right)} } \right]}
+
+\newcommand\fls[1]{{\mathopen{\left(\vphantom{#1}\right.}\mkern-5mu\left( #1 \right)\mkern-5mu\mathclose{\left.\vphantom{#1}\right)}}}
+\newcommand\laurentseries[1]{\fls{#1}}
+
+\newcommand{\embedsvia}[1]{\xhookrightarrow{#1}}
+
+\newcommand{\open}[1]{\overset{\circ}{#1}}
+
+\newcommand{\poisbrack}[2]{{\left\{ {#1},~{#2} \right\} }}
+
+\providecommand{\dcoset}[3]{{#1}\mkern-3mu\diagdown\mkern-3mu{}^{#2}\mkern-3mu\diagup\mkern-3mu{#3}}
+\providecommand{\dcosetl}[2]{{#1}\mkern-3mu\diagdown\mkern-3mu{}^{#2}}
+\providecommand{\dcosetr}[2]{{#1}\mkern-3mu\diagup\mkern-3mu{#2}}
+\providecommand{\leftquotient}[2]{{#1}\mkern-3mu\diagdown\mkern-3mu{}^{#2}}
+
+\providecommand{\gitquot}{\mathbin{/\!/}}
+
+\newcommand{\jacobsonrad}[1]{{J \left( {#1} \right) }}
+\newcommand{\nilrad}[1]{{\sqrt{0_{#1}} }}
+
+\newcommand\Restriction[2]{\mathrm{Res}^{#1}_{#2}}
+\newcommand\coRestriction[2]{\mathrm{coRes}^{#1}_{#2}}
+\newcommand\Induction[2]{\mathrm{Ind}^{#1}_{#2}}
+\newcommand\coInduction[2]{\mathrm{coInd}^{#1}_{#2}}
+
+\newcommand{\sheafify}[1]{ \left( #1 \right)^{\scriptscriptstyle \mathrm{sh}} }
+\newcommand{\padiccompletion}[2]{{ {#1}_{\widehat{#2}} }}
+\newcommand{\complete}[1]{{ {}_{ \widehat{#1} } }}
+\newcommand{\takecompletion}[1]{{ \overbrace{#1}^{\widehat{\hspace{4em}}}  }}
+\newcommand{\kv}{{ k_{\hat{v}} }}
+\newcommand{\Lv}{{ L_{\hat{v}} }}
+
+\newcommand{\coslice}[1]{_{{#1/}}}
+\newcommand{\liesover}[1]{{ {}_{/ {#1}} }}
+\newcommand{\slice}[1]{_{/ {#1}}}
+
+\newcommand{\symb}[2]{{ \qty{ #1 \over #2 } }}
+
+\newcommand\tl[2]{{ #1_1, \cdots, #1_{#2} }}
+\newcommand\tlset[2]{ \theset{ {#1}_{1}, \cdots, {#1}_{#2} } }
+\newcommand\tlz[2]{{ #1_0, \cdots, #1_{#2} }}
+\newcommand\tsl[3]{ \theset{ {#1}_{#2}, \cdots, {#1}_{#3} } }
+
+\newcommand{\fourier}[1]{\widehat{#1}}
+\newcommand\cartpower[1]{{ {}^{ \scriptscriptstyle\times^{#1} }  }}
+\newcommand\disjointpower[2]{{#1}^{\scriptscriptstyle\coprod^{#2}}}
+\newcommand\derivedtensorpower[3]{{ {}^{ \scriptstyle {}_{#1} {\otimes_{#2}^{#3}} }  }}
+\newcommand\fiberpower[3]{{#1}^{\scriptscriptstyle\fiberproduct{#2}^{#3}}}
+\newcommand\powers[1]{{ {}^{\cdot #1} }}
+\newcommand\prodpower[2]{{#1}^{\scriptscriptstyle\times^{#2}}}
+\newcommand\skel[1]{{ {}^{ \left( #1 \right) } }}
+\newcommand\smashpower[2]{{#1}^{\scriptscriptstyle\smashprod^{#2}}}
+\newcommand\sumpower[1]{{ {}^{ \oplus{#1} }  }}
+\newcommand\tensorpower[2]{{ {}^{ \scriptstyle\otimes_{#1}^{#2} }  }}
+\newcommand\tensorpowerk[2]{{#1}^{\scriptscriptstyle\otimes_{k}^{#2}}}
+\newcommand\transp[1]{{ \, {}^{t}{ \left( #1 \right) } }}
+\newcommand\wedgepower[2]{{#1}^{\scriptscriptstyle\smashprod^{#2}}}
+
+\newcommand{\twistleft}[2]{{ {}^{#1} #2 }}
+\newcommand{\twistright}[2]{{ #2 {}^{#1} }}
+
+\newcommand{\globsec}[1]{{\Gamma\qty{#1} }}
+
+\newcommand{\addbase}[1]{{ {}_{pt} }}
+\newcommand{\catspan}[3]{\roof{#1}{#2}{#3}}
+\newcommand{\cptf}[1]{ \overline{ #1 } }
+\newcommand{\cpt}[1]{\overline{#1}}
+\newcommand{\normalize}[1]{ {#1}^{\nu} }
+\newcommand{\ksbacpt}[1]{ \cpt{#1}^{\operatorname{KSBA}} }
+\newcommand{\normksbacpt}[1]{ \normalize{ \cpt{#1} } }
+\newcommand{\bbcpt}[1]{\cpt{#1}^{ \operatorname{BB} }}
+\newcommand{\gitcpt}[1]{\cpt{#1}^{ \operatorname{GIT} }}
+\newcommand{\semifan}[1]{ \mathcal{#1} }
+\newcommand{\semifans}[1]{ \semifan{#1}_{\bullet} }
+\newcommand{\semitorfan}{\semifans{F}}
+\newcommand{\semitorcpt}[1]{\cpt{#1}^{\semitorfan}}
+\newcommand{\semifancpt}[2]{\cpt{#1}^{#2}}
+\newcommand{\torfan}{ \Sigma }
+\newcommand{\torfans}{\torfan_{\bullet}}
+\newcommand{\torcpt}[1]{ \semifancpt{#1}{ \torfans } }
+\newcommand{\coxfan}{\torfan^{\operatorname{Cox}}}
+\newcommand{\coxfans}{\torfans^{\operatorname{Cox}}}
+\newcommand{\coxcpt}[1]{\semifancpt{#1}{\coxfans}}
+\newcommand{\BBfan}{\Sigma^{\operatorname{BB}}}
+\newcommand{\halfpd}[1]{D_{#1}}
+\newcommand{\fullpd}[1]{\Omega_{#1}}
+\newcommand{\dmodgamma}[2]{ {#1}/{#2} }
+\newcommand{\discgroup}[1]{A_{#1}}
+\newcommand{\diverges}{\mapstofrom}
+\newcommand{\langL}[1]{ {}^{L}{#1} }
+\newcommand{\modulo}{{ \bigg/ }}
+\newcommand{\openimmerse}{\underset{\scriptscriptstyle O}{\hookrightarrow}}
+\newcommand{\qtext}[1]{{\quad \operatorname{#1} \quad}}
+\newcommand{\roof}[3]{ #1 {\, \scriptstyle {}^\swarrow\, } #2 {\, \scriptstyle {}^\searrow\,} #3 }
+\newcommand{\shift}[2]{{ \Sigma^{\scriptstyle\left[ #2 \right]} #1 }}
+\newcommand{\squares}[1]{{ {#1}_{\scriptscriptstyle \square} }}
+\newcommand{\weakeq}{\underset{\scriptscriptstyle W}{\rightarrow}}
+
+\newcommand{\congas}[1]{\underset{#1}{\cong}}
+\newcommand{\congbecause}[1]{\overset{#1}{\cong}}
+\newcommand{\equalsbecause}[1]{\overset{#1}{=}}
+\newcommand{\pwiso}{\underset{\mathrm{pw}}{\cong}}
+
+\newcommand\lshriek{{}_{!}}
+\newcommand\pushf{{}^{*}}
+
+\newcommand{\cofinal}{\mathsf{\emptyset} }
+\newcommand{\final}{\theset{\pt}}
+
+\newcommand{\freezmod}[1]{\ZZ\left[ {#1} \right] }
+
+\newcommand{\conjugate}[1]{{\overline{{#1}}}}
+\newcommand{\closure}[1]{\overline{#1}}
+\newcommand{\univcover}[1]{\overline{#1}}
+
+\newcommand{\bundle}[1]{\mathcal{#1}}
+\renewcommand{\vector}[1]{\mathbf{#1}}
+\newcommand{\vhat}[1]{\widehat{ \vector{#1} }}
+
+\newcommand{\correspond}[1]{\theset{\substack{#1}}}
+
+\newcommand{\converges}[1]{\overset{#1}}
+\newcommand{\convergesto}[1]{\overset{#1}\too}
+
+\newcommand{\ddd}[2]{{\frac{d #1}{d #2}\,}}
+\newcommand{\dd}[2]{{\frac{\partial #1}{\partial #2}\,}}
+
+\newcommand{\evalfrom}{\Big|}
+\newcommand{\evaluated}[1]{{\left. {#1} \right\rvert}}
+\newcommand{\restricted}[1]{{\left. {#1} \right\rvert}}
+\newcommand{\restrictionof}[2]{ {\left.{{#1}} \right|_{{#2}} }}
+
+\newcommand{\ddt}{\tfrac{\dif}{\dif t}}
+\newcommand{\ddx}{\tfrac{\dif}{\dif x}}
+\newcommand{\logd}{{ \del^{\scriptsize \log} }}
+
+\newcommand{\theset}[1]{\left\{{#1}\right\}}
+\newcommand{\thevector}[1]{{\left[ {#1} \right]}}
+
+\newcommand{\mltext}[1]{\left\{\begin{array}{c}#1\end{array}\right\}}
+
+\newcommand{\Suchthat}{\middle\vert}
+
+\newcommand{\multinomial}[1]{\left(\!\!{#1}\!\!\right)}
+
+\newcommand{\realpart}[1]{{\mathcal{Re}\left( {#1} \right)}}
+
+\newcommand{\sheaf}[1]{\operatorname{\mathcal{#1}}}
+
+\newcommand{\smpt}[1]{\setminus\theset{#1}}
+\newcommand{\smts}[1]{\setminus\theset{ #1 }}
+
+\newcommand{\stirlingfirst}[2]{\genfrac{[}{]}{0pt}{}{#1}{#2}}
+\newcommand{\stirling}[2]{\genfrac\{\}{0pt}{}{#1}{#2}}
+
+\newcommand{\thecat}[1]{\mathbf{#1}}
+\newcommand{\constantsheaf}[1]{\underline{#1}}
+
+\newcommand{\vecc}[2]{\textcolor{#1}{\textbf{#2}}}
+
+\newcommand{\places}[1]{ \mathrm{Pl}\qty{#1}}
+\newcommand{\ZZlocal}[1]{{ \ZZ_{\widehat{#1}} }}
+
+\newcommand{\rad}[1]{\sqrt{#1}}
+
+\def\rising#1#2{ \qty{#1}^{ \qty{#2} }}
+\def\falling#1#2{ \qty{#1}_{ \qty{#2} }}
+
+\newcommand\elts[2]{{ {#1}_1, {#1}_2, \cdots, {#1}_{#2}}}
+\newcommand\tselts[2]{{ \theset{ {#1}_1, {#1}_2, \cdots, {#1}_{#2} } }}
+
+\newcommand\mix[1]{\overset{\scriptscriptstyle {#1} }{\times}}
+\newcommand\fiberproduct[1]{\underset{\scriptscriptstyle {#1} }{\times}}
+\newcommand\fiberprod[3]{{#1} \fiberproduct{#2} {#3}}
+\newcommand\basechange[1]{{ \fiberproduct{k} {#1} }}
+\newcommand\fprod[3]{\fiberprod{#1}{#2}{#3}}
+
+\newcommand{\qsymb}[2]{{ \left( {#1} \over {#2} \right)  }}
+
+\newcommand{\kx}[1]{k\left[ x_1, \cdots, x_{#1} \right]}
+
+\newcommand{\lktt}[1]{ {L_{\mathrm{K3}, #1}} }
+
+\newcommand{\fractionalpart}[1]{\theset{#1}}
+\newcommand{\integerpart}[1]{\left[ {#1}\right] }
+\newcommand{\zadjoin}[1]{\ZZ\left[ {#1} \right]}
+
+\newcommand{\mapscorrespond}[2]{\mathrel{\operatorname*{\rightleftharpoons}_{#2}^{#1}}}
+\newcommand{\mapsvia}[1]{\xrightarrow{#1}}
+\newcommand{\mapsfromvia}[1]{\xleftarrow{#1}}
+\newcommand{\mapstovia}[1]{\xmapsto{#1}}
+
+\newcommand{\birationaliso}{\overset{\sim}{\rationalmap}}
+\newcommand{\sbirational}{\overset{\sim_{ \Stab} }{\rationalmap}}
+
+\newcommand{\isovia}[1]{\underset{#1}{\iso}}
+\newcommand{\isoin}[1]{\overset{#1}{\iso}}
+
+\newcommand{\injectsvia}[1]{\xhookrightarrow{#1}}
+\newcommand{\injectsfromvia}[1]{\xhookleftarrow{#1}}
+
+\newcommand{\relspec}{\underline{ \operatorname{Spec}} }
+
+\newcommand{\nerve}[1]{{ \mathcal{N}\left( {#1} \right) }}
+\newcommand{\realize}[1]{{ \abs{#1} }}
+
+\newcommand{\opcat}[1]{{ {#1}^{\operatorname{op}} }}
+\newcommand{\oppositeof}[1]{{ {#1}^{\mathrm{op}} }}
+
+\newcommand{\dualof}[1]{{ {#1}^{\vee} }}
+\newcommand{\doubledualof}[1]{{ {#1}^{\vee\vee} }}
+\newcommand{\inverseof}[1]{{ {#1}^{-1} }}
+\newcommand{\units}[1]{{ {#1}^{\times} }}
+\newcommand{\nonzeroof}[1]{{ {#1}^{\bullet} }}
+\newcommand{\interiorof}[1]{{ {#1}^{\circ} }}
+\newcommand{\sepclosure}[1]{{ {#1}^{\operatorname{sep}} }}
+\newcommand{\tiltof}[1]{{ {#1}^{\flat} }}
+\newcommand{\plusconstruction}[1]{{ {#1}^{+} }}
+\newcommand{\completionat}[2]{{ {#1}^{\wedge}_{#2} }}
+\newcommand{\procompletion}[1]{{ {#1}^{\wedge_{\scriptscriptstyle \pro}} }}
+\newcommand{\isoclasses}[1]{{ {#1}_{/\sim} }}
+
+\newcommand{\glue}[1]{{ \Disjoint_{#1} }}
+
+\newcommand{\normcomplex}[1]{{\norm{\complex{#1}}}}
+
+\newcommand{\Extalgebra}{\chaincomplex{\bigwedge}}
+\newcommand{\Extalg}{\Extalgebra}
+\newcommand{\Extcomplex}{\chaincomplex{ \Extalgebra}}
+
+\newcommand{\drcomplex}{{\chaincomplex{\Omega}}}
+\newcommand{\cxH}{{\complex{H}}}
+\newcommand{\ccxH}{{\chaincomplex{H}}}
+
+\newcommand{\sheafhom}{\mathop{\mathcal{H}\! \mathit{om}}}
+
+\newcommand{\smallprod}{{ \scriptscriptstyle\prod }}
+
+\newcommand{\eqLH}{{ \equalsbecause{\scriptscriptstyle\text{LH}} }}
+\newcommand{\eqae}{\underset{\ae}{=}}
+
+\newcommand{\eq}{\operatorname*{=}}
+
+\newcommand\caniso{{ \underset{\can}{\iso} }}
+
+\newcommand\dif{\mathop{}\!\operatorname{d}}
+
+\newcommand{\rotate}[2]{{\style{display: inline-block; transform: rotate(#1deg)}{#2}}}
+
+\newcommand\rrrarrows{
+    \mathrel{\substack{\textstyle\rightarrow\\[-0.6ex]
+        \textstyle\rightarrow \\[-0.6ex]
+        \textstyle\rightarrow}}
+}
+
+\newcommand{\righttriplearrows}{\mathrel{\substack{\rightarrow\\[-1ex]\rightarrow\\[-1ex]\rightarrow}}}
+\newcommand{\contradiction}{\mathord{\lightning}}
+
+\def\multichoose#1#2{{\left(\kern-.3em\left(\genfrac{}{}{0pt}{}{#1}{#2}\right)\kern-.3em\right)}}
+
+\newcommand{\qty}[1]{\left( #1 \right)}
+\newcommand{\intvl}[1]{\left[ #1 \right]}
+\newcommand{\bqty}[1]{\left[ #1 \right]}
+\newcommand{\Bqty}[1]{\left\{ #1 \right\}}
+
+\newcommand{\bdlattice}[2]{ \overline{#1}_{ #2  } }
+\newcommand{\perpin}[2]{#2^{\perp_{#1}}}
+\newcommand{\signature}[1]{\operatorname{sign}\qty{#1}}
+\newcommand{\spinornorm}[1]{\operatorname{sn}\qty{#1}}
+\newcommand{\discriminantkernel}[1]{\Orth^{\mathrm{discker}}\qty{#1}}
+\newcommand{\discriminantcokernel}[1]{\Orth^{\mathrm{disccoker}}\qty{#1}}
+\newcommand{\spinorkernel}[1]{\Orth^{\mathrm{snker}}\qty{#1}}
+\newcommand{\spinorcokernel}[1]{\Orth^{\mathrm{sncoker}}\qty{#1}}
+\newcommand{\discriminantspinorkernel}[1]{\Orth^{\mathrm{discker},\mathrm{snker}}\qty{#1}}
+\newcommand{\orthogonalreflectiongroup}[1]{W\qty{#1}}
+\newcommand{\monodromygroup}[1]{\operatorname{Mon}\qty{#1}}
+\newcommand{\eichlergroup}[1]{E\qty{#1}}
+\newcommand{\mirandamorrisongroup}[1]{\operatorname{MM}\qty{#1}}
+\newcommand{\nikulinobstructiongroup}[1]{I\qty{#1}}
+\newcommand{\genusgroup}[1]{g\qty{#1}}
+\newcommand{\thecone}[1]{\mathfrak{#1}}
+\newcommand{\theposet}[1]{\mathcal{#1}}
+\newcommand{\modulistack}[1]{\mathcal{#1}}
+\newcommand{\torcptf}[2]{\overline{#1}^{#2}}
+
