@@ -363,18 +363,29 @@ download-arxiv arxiv_id dir:
 extract-ref dir file="main":
   set -euo pipefail
   ROOT="{{invocation_directory()}}"
+  SOURCE="$ROOT/{{dir}}/{{file}}.tex"
+  TARGET="$ROOT/knowledge/papers/$(basename {{dir}}).md"
+  CONFIG="{{justfile_directory()}}/config/tex4ht.cfg"
+  FILTER="{{justfile_directory()}}/filters/semanticlean.lua"
+  LINK_REPAIR="{{justfile_directory()}}/bin/repair_tex4ht_links.py"
+  for executable in latexmk make4ht pandoc; do
+    command -v "$executable" >/dev/null || { echo "extract-ref requires $executable" >&2; exit 1; }
+  done
+  test -f "$SOURCE" || { echo "Missing source: $SOURCE" >&2; exit 1; }
+  test -f "$CONFIG" && test -f "$FILTER"
   mkdir -p "$ROOT/knowledge/papers"
-
-  cd "$ROOT/{{dir}}"
-  rm -f {{file}}.aux
-
-  xpandlatex -x on -m on -I on $(ls *.sty 2>/dev/null | sed 's/^/-f /' | xargs) {{file}}.tex > {{file}}_expanded.tex
-
-  pandoc {{file}}_expanded.tex -s -f latex+raw_tex -t latex --lua-filter="$HOME/.pandoc/filters/wrap_tikzcd_semantic.lua" -o {{file}}_wrapped.tex
-
-  make4ht -c "$HOME/.pandoc/config/tex4ht.cfg" -u -f html5 {{file}}_wrapped.tex "mathjax,section+" || true
-
-  pandoc {{file}}_wrapped.html --lua-filter="$HOME/.pandoc/filters/semanticlean.lua" -f html -t gfm-tex_math_gfm+tex_math_dollars -o "$ROOT/knowledge/papers/$(basename {{dir}}).md"
+  BUILD="$(mktemp -d)"
+  trap 'rm -rf "$BUILD"' EXIT
+  cd "$(dirname "$SOURCE")"
+  latexmk -pdf -interaction=nonstopmode -halt-on-error "$(basename "$SOURCE")"
+  make4ht -c "$CONFIG" -u -f html5 -d "$BUILD" "$(basename "$SOURCE")" "mathjax,section+"
+  HTML="$BUILD/{{file}}.html"
+  test -s "$HTML" || { echo "make4ht produced no HTML: $HTML" >&2; exit 1; }
+  python3 "$LINK_REPAIR" "$HTML" "{{file}}.aux"
+  TEMP="$BUILD/output.md"
+  pandoc "$HTML" --lua-filter="$FILTER" -f html -t gfm-tex_math_gfm+tex_math_dollars -o "$TEMP"
+  test -s "$TEMP" || { echo "pandoc produced empty Markdown" >&2; exit 1; }
+  python3 "{{justfile_directory()}}/bin/publish_extract_ref.py" "$TEMP" "$BUILD" "$TARGET"
 
 [doc("Clean build artifacts")]
 [script("bash")]
@@ -669,7 +680,7 @@ _ci-setup:
   #!/usr/bin/env bash
   set -euo pipefail
   sudo apt-get update
-  sudo apt-get install -y pdf2svg librsvg2-bin poppler-utils
+  sudo apt-get install -y pdf2svg librsvg2-bin
   uv sync
   if [[ "$(pandoc --version | head -n 1)" != "pandoc 3.11" ]]; then
     curl --fail --silent --show-error --location --output /tmp/pandoc-3.11.deb https://github.com/jgm/pandoc/releases/download/3.11/pandoc-3.11-1-amd64.deb
