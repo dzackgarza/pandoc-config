@@ -561,13 +561,13 @@ templates) and `research_paper.tex` load.
 
 ### Copied code
 
-Two files are copies of a project of another author. A change of one of
-them starts from its source.
+Reference extraction uses TeX4ht (`make4ht`) on the original LaTeX paper, with `latexmk` for reference and bibliography resolution. `just extract-ref <directory> [main]` publishes Markdown and rendered SVG assets under `knowledge/papers`. The former `bin/xpandlatex` is no longer used and has been removed.
+
+The following file is copied from another project. Changes to it start from its source.
 
 | File | Source | Delta from the source |
 | --- | --- | --- |
 | `filters/include.lua` | `include-files.lua` of [pandoc-ext/include-files](https://github.com/pandoc-ext/include-files) (MIT) | An image path of an included file that starts with `resources/`, `rendered/`, `figures/` or `..` is not made relative to the folder of that file: these paths start at the root of the project (`figures/` is often a link to `~/.pandoc/figures`). Upstream has no option for this, so the copy stays. |
-| `bin/xpandlatex` | `xpandlatex` of [xpandlatex/xpandlatex](https://github.com/xpandlatex/xpandlatex), commit `6261f3c` | A command name can hold `@`; `\providecommand` defines a macro as `\newcommand` does; a `\newlabel` of the `.aux` file can have more than two groups (hyperref writes five); the option `-L`/`--annotate-labels` puts the number of each `\label` from the `.aux` file after it as a TeX comment. The `extract-ref` recipe runs it. |
 
 `defaults/`, `csl/` and `bib/` hold pandoc defaults, citation styles and the
 bibliography.
