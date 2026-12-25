@@ -17,7 +17,6 @@ TOP_LEVEL_DIVISION := env_var_or_default("PANDOC_TOP_LEVEL_DIVISION", "default")
 export PANDOC_DIR := home_dir() / ".pandoc"
 export TEXINPUTS := ".:" + home_dir() + "/.pandoc/styles//:" + home_dir() + "/.pandoc/macros//:" + home_dir() + "/.pandoc/config//:" + home_dir() + "/.pandoc:" + home_dir() + "/.pandoc/figures:" + env_var_or_default("TEXINPUTS", "")
 
-# The area tests of the full suite. Each is independent of the others, so test-ci runs them side by side.
 test_suites := "_test-mathjax _test-macros _test-templates _test-tikz _test-tikz-filter _test-lamport-proof _test-wikilinks _test-math-delimiters _test-posets _test-compile-pandoc _test-compile-html _test-hide-solutions _test-stripmacros _test-theorem-tables _test-plain-clone _test-staleness-report"
 
 [doc("Compile a Markdown file to a PDF in a sandbox, show it in zathura and compile it again at each change")]
@@ -364,18 +363,29 @@ download-arxiv arxiv_id dir:
 extract-ref dir file="main":
   set -euo pipefail
   ROOT="{{invocation_directory()}}"
+  SOURCE="$ROOT/{{dir}}/{{file}}.tex"
+  TARGET="$ROOT/knowledge/papers/$(basename {{dir}}).md"
+  CONFIG="{{justfile_directory()}}/config/tex4ht.cfg"
+  FILTER="{{justfile_directory()}}/filters/semanticlean.lua"
+  LINK_REPAIR="{{justfile_directory()}}/bin/repair_tex4ht_links.py"
+  for executable in latexmk make4ht pandoc; do
+    command -v "$executable" >/dev/null || { echo "extract-ref requires $executable" >&2; exit 1; }
+  done
+  test -f "$SOURCE" || { echo "Missing source: $SOURCE" >&2; exit 1; }
+  test -f "$CONFIG" && test -f "$FILTER"
   mkdir -p "$ROOT/knowledge/papers"
-
-  cd "$ROOT/{{dir}}"
-  rm -f {{file}}.aux
-
-  xpandlatex -x on -m on -I on $(ls *.sty 2>/dev/null | sed 's/^/-f /' | xargs) {{file}}.tex > {{file}}_expanded.tex
-
-  pandoc {{file}}_expanded.tex -s -f latex+raw_tex -t latex --lua-filter="$HOME/.pandoc/filters/wrap_tikzcd_semantic.lua" -o {{file}}_wrapped.tex
-
-  make4ht -c "$HOME/.pandoc/config/tex4ht.cfg" -u -f html5 {{file}}_wrapped.tex "mathjax,section+" || true
-
-  pandoc {{file}}_wrapped.html --lua-filter="$HOME/.pandoc/filters/semanticlean.lua" -f html -t gfm-tex_math_gfm+tex_math_dollars -o "$ROOT/knowledge/papers/$(basename {{dir}}).md"
+  BUILD="$(mktemp -d)"
+  trap 'rm -rf "$BUILD"' EXIT
+  cd "$(dirname "$SOURCE")"
+  latexmk -pdf -interaction=nonstopmode -halt-on-error "$(basename "$SOURCE")"
+  make4ht -c "$CONFIG" -u -f html5 -d "$BUILD" "$(basename "$SOURCE")" "mathjax,section+"
+  HTML="$BUILD/{{file}}.html"
+  test -s "$HTML" || { echo "make4ht produced no HTML: $HTML" >&2; exit 1; }
+  python3 "$LINK_REPAIR" "$HTML" "{{file}}.aux"
+  TEMP="$BUILD/output.md"
+  pandoc "$HTML" --lua-filter="$FILTER" -f html -t gfm-tex_math_gfm+tex_math_dollars -o "$TEMP"
+  test -s "$TEMP" || { echo "pandoc produced empty Markdown" >&2; exit 1; }
+  python3 "{{justfile_directory()}}/bin/publish_extract_ref.py" "$TEMP" "$BUILD" "$TARGET"
 
 [doc("Clean build artifacts")]
 [script("bash")]
