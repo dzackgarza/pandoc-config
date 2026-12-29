@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$HOME/.pandoc"
+for target in default.bib data.yaml Makefile figures sections/figures; do
+  if [[ -e "$target" || -L "$target" ]]; then
+    printf 'Existing project path: %s\n' "$target" >&2
+    exit 1
+  fi
+done
+for source in templates/metadata/default.bib templates/metadata/latest_data.yaml templates/metadata/under_construction.png bin/LatestMakefile; do
+  [[ -r "$root/$source" ]] || { printf 'Missing %s\n' "$root/$source" >&2; exit 1; }
+done
+mkdir -p sections/figures
+ln -s sections/figures figures
+cp "$root/templates/metadata/under_construction.png" figures/cover.png
+cp "$root/templates/metadata/default.bib" default.bib
+cp "$root/templates/metadata/latest_data.yaml" data.yaml
+cp "$root/bin/LatestMakefile" Makefile
+nvim data.yaml
