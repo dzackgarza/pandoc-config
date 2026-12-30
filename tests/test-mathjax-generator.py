@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Contract tests for generated MathJax macro configuration."""
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -1008,6 +1009,29 @@ def test_effective_declarations_and_native_delimiters() -> None:
     )
 
 
+def test_publication_sources() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        report = Path(tmp) / "sources.json"
+        subprocess.run(
+            [sys.executable, str(GENERATOR), "--out-dir", tmp, "--source-receipt", str(report)],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        )
+        manifest = ROOT / "styles/macros/mathjax-sources.txt"
+        sources = [GENERATOR, manifest]
+        for line in manifest.read_text().splitlines():
+            name = line.strip()
+            if name and not name.startswith("#"):
+                sources.append(manifest.parent / name)
+        expected = {
+            str(source.relative_to(ROOT)): hashlib.sha256(source.read_bytes()).hexdigest()
+            for source in sources
+        }
+        if json.loads(report.read_text())["inputs"] != expected:
+            fail("publication records every macro input", report.read_text())
+            return
+        check("publication records the generator, manifest and each macro source")
+
+
 def test_template_projection_is_repeatable() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         project = Path(tmp)
@@ -1393,6 +1417,7 @@ def main() -> None:
     test_parameterised_definitions_reach_the_projection()
     test_optional_default_reaches_each_projection()
     test_effective_declarations_and_native_delimiters()
+    test_publication_sources()
     test_template_projection_is_repeatable()
     test_invalid_renewals_and_incomplete_declarations_are_rejected()
     test_a_definition_without_a_projection_stops_the_generator()

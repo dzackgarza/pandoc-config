@@ -21,6 +21,8 @@ MathJax 3 tex.macros format:
 from __future__ import annotations
 
 import argparse
+import hashlib
+from importlib.metadata import version
 import json
 import re
 import sys
@@ -732,9 +734,15 @@ def main() -> None:
         action="store_true",
         help="Print macro count summary and exit.",
     )
+    parser.add_argument("--source-receipt", type=Path,
+                        help="Record the source files used for a publication snapshot.")
     args = parser.parse_args()
 
     source_files = _read_manifest(args.manifest)
+    if args.source_receipt:
+        sources = [Path(__file__), args.manifest, *source_files]
+        inputs = {str(p.resolve().relative_to(REPO_ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
+                  for p in sources}
     try:
         all_declarations = _read_macros(source_files, args.mathjax3)
     except ProjectionError as error:
@@ -781,6 +789,15 @@ def main() -> None:
     legacy_html_path.write_text(legacy_html_content)
     reader_input_path.write_text(reader_input_content)
     paired_json_path.write_text(generate_paired_delimiters_json(all_declarations))
+    if args.source_receipt:
+        for name, expected in inputs.items():
+            if hashlib.sha256((REPO_ROOT / name).read_bytes()).hexdigest() != expected:
+                raise ProjectionError(f"Input changed during generation: {name}")
+        args.source_receipt.write_text(json.dumps({
+            "inputs": inputs,
+            "pylatexenc": version("pylatexenc"),
+            "mathjax3": args.mathjax3,
+        }, indent=2) + "\n")
 
     templates: list[Path] = []
     if args.mathjax_config is not None:

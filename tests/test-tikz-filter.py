@@ -299,6 +299,39 @@ def test_cache_only() -> None:
             )
 
 
+def test_edit_input() -> None:
+    with tempfile.TemporaryDirectory() as work:
+        root = Path(work)
+        document = root / "input.md"
+        document.write_text("")
+        local = root / "shared.tikz"
+        central = root / "figures" / local.name
+        central.parent.mkdir()
+        central.write_text("central")
+        env = {
+            **os.environ,
+            "PANDOC_DOC_PATH": str(document),
+            "FIGURES_SOURCE_DIR": str(central.parent),
+            "TIKZ_EDIT_INPUT": local.name,
+        }
+        for expected in (central, local, central):
+            if expected == local:
+                local.write_text("nearer")
+            elif local.exists():
+                local.unlink()
+            result = pandoc_transform(document, "plain", env)
+            result.check_returncode()
+            if json.loads(result.stdout) != str(expected):
+                fail("edit selects the current figure", result.stdout)
+                return
+        central.unlink()
+        missing = pandoc_transform(document, "plain", env)
+        if missing.returncode == 0 or local.name not in missing.stderr:
+            fail("edit reports the missing figure", missing.stderr)
+            return
+        check("edit follows nearer files and reports a missing figure")
+
+
 def test_lookup_record() -> None:
     """TIKZ_INPUT_LOOKUPS_FILE gets each step of an \\input lookup; without it nothing is written."""
     with tempfile.TemporaryDirectory() as work:
@@ -430,6 +463,7 @@ def main() -> None:
         (
             "lookup record",
             [
+                test_edit_input,
                 test_lookup_record,
             ],
         ),

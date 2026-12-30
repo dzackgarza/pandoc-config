@@ -225,6 +225,18 @@ local function find_input_file(filename, base_dir, figures_dir)
 
   return nil
 end
+
+local edit_input = os.getenv("TIKZ_EDIT_INPUT")
+if edit_input and FORMAT == "plain" then
+  return {{Pandoc = function()
+    local document = assert(os.getenv("PANDOC_DOC_PATH"))
+    local selected = assert(find_input_file(edit_input, path.directory(document),
+      os.getenv("FIGURES_SOURCE_DIR") or (pandoc_dir .. "/figures")),
+      "Missing input " .. edit_input .. " from " .. document)
+    return pandoc.Pandoc({pandoc.RawBlock("plain", pandoc.json.encode(selected))})
+  end}}
+end
+
 local function resolve_inputs(text, base_dir, depth)
   if not depth then depth = 1 end
   if depth > 10 then
