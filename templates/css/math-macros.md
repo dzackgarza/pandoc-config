@@ -219,6 +219,8 @@
 \newcommand{\isotrop}{\mathrm{isotrop}}
 \newcommand{\lf}{{\mathrm{lf}}}
 \newcommand{\lft}{\mathrm{lft}}
+\newcommand{\linebundle}{{\mathrm{line}}}
+\newcommand{\nonalg}{{\mathrm{nonalg}}}
 \newcommand{\odd}{\text{odd}}
 \newcommand{\perf}{{\mathrm{perf}}}
 \newcommand{\poly}{\mathrm{poly}}
@@ -260,6 +262,7 @@
 \newcommand{\Arg}{\operatorname{Arg}}
 \newcommand{\ASL}{\operatorname{ASL}}
 \newcommand{\Aut}{\operatorname{Aut}}
+\newcommand{\autsheaf}{\underline{\Aut}}
 \newcommand{\Ball}{{B}}
 \newcommand{\Base}{{ \operatorname{Base}}}
 \newcommand{\bb}{\operatorname{BB}}
@@ -371,6 +374,7 @@
 \newcommand{\Fppf}{\mathrm{\operatorname{Fppf}}}
 \newcommand{\fpqc}{{\operatorname{fpqc}}}
 \newcommand{\Fr}{\operatorname{Fr}}
+\newcommand{\Flag}{\operatorname{Flag}}
 \newcommand{\Frac}{\operatorname{Frac}}
 \newcommand{\Frame}{\operatorname{Frame}}
 \newcommand{\Frob}{\operatorname{Frob}}
@@ -414,6 +418,7 @@
 \newcommand{\Inn}{\operatorname{Inn}}
 \newcommand{\Intersect}{\bigcap}
 \newcommand{\Isom}{{\mathrm{Isom}}}
+\newcommand{\isomsheaf}{\underline{\Isom}}
 \newcommand{\Jac}{\operatorname{Jac}}
 \newcommand{\jan}{\operatorname{Jan}}
 \newcommand{\JCF}{\operatorname{JCF}}
@@ -469,6 +474,7 @@
 \newcommand{\Orth}{{\operatorname{O}}}
 \newcommand{\Out}{\operatorname{Out}}
 \newcommand{\per}{\operatorname{per}}
+\newcommand{\Per}{\operatorname{Per}}
 \newcommand{\period}{\operatorname{period}}
 \newcommand{\PGL}{\operatorname{PGL}}
 \newcommand{\PHS}{\operatorname{PHS}}
@@ -479,6 +485,7 @@
 \newcommand{\PO}{{\operatorname{PO}}}
 \newcommand{\pr}{{\operatorname{pr}}}
 \newcommand{\prim}{{\operatorname{prim}}}
+\newcommand{\Prim}{\operatorname{Prim}}
 \newcommand{\prin}{\operatorname{prin}}
 \newcommand{\Prin}{\operatorname{Prin}}
 \newcommand{\Proj}{\operatorname{Proj}}
@@ -667,6 +674,8 @@
 \newcommand{\Spinc}{\mathrm{Spin}^{{ \scriptscriptstyle \mathbf C} }}
 \newcommand{\T}{{\mathbf{T}}}
 \newcommand{\Tensor}{\bigotimes}
+\newcommand{\directsum}{\oplus}
+\newcommand{\Directsum}{\bigoplus}
 \newcommand{\tensor}{\otimes}
 \newcommand{\tgn}{{ \mathcal{T}_{g, n} }}
 \newcommand{\TM}{{\T M}}
@@ -1468,6 +1477,9 @@
 \newcommand{\Desc}{{\mathsf{Desc}}}
 \newcommand{\FFlat}{{\mathsf{FFlat}}}
 \newcommand{\Perv}{\mathsf{Perv}}
+\newcommand{\An}{{\mathsf{An}}}
+\newcommand{\El}{{\mathsf{El}}}
+\newcommand{\RFib}{{\mathsf{RFib}}}
 \newcommand{\smsch}{{ \smooth\Sch }}
 \newcommand{\Sch}{{\mathsf{Sch}}}
 \newcommand{\Schf}{{\mathsf{Schf}}}
