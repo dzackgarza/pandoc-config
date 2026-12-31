@@ -545,6 +545,25 @@ local function lead_in(blocks, inlines)
   return blocks
 end
 
+-- What \cref needs in the preamble. The header of pandoc-crossref uses
+-- \AtEndPreamble of etoolbox, which a template of the author's own need not
+-- load. Cleveref knows the name of a theorem or a lemma; of the other
+-- environments it learns the name from \newtheorem only with some versions of
+-- amsthm, and prints "??" with the others. A name that the template sets stays.
+local function latex_header()
+  local lines = pandoc.List {
+    "\\usepackage{etoolbox}", "\\makeatletter", "\\AtEndPreamble{%",
+    "\\@ifpackageloaded{cleveref}{}{\\usepackage{cleveref}}%",
+  }
+  for _, theorem in ipairs(language.theorems) do
+    local class = theorem.divClass
+    lines:insert(("\\@ifundefined{cref@%s@name}{\\@ifundefined{cref@%s@name@preamble}{\\crefname{%s}{%s}{%s}}{}}{}%%")
+      :format(class, class, class, table.unpack(words(class))))
+  end
+  lines:extend {"}", "\\makeatother"}
+  return table.concat(lines, "\n")
+end
+
 -- Takes back what pandoc-crossref needed.
 local function finished(doc)
   local function unlabel(el)
@@ -621,9 +640,7 @@ function Pandoc(doc)
       doc.meta.cref = true
     end
     if crossref then
-      -- The header of pandoc-crossref uses \AtEndPreamble of etoolbox, which a
-      -- template of the author's own need not load.
-      local header = pandoc.MetaList {pandoc.MetaBlocks {pandoc.RawBlock("latex", "\\usepackage{etoolbox}")}}
+      local header = pandoc.MetaList {pandoc.MetaBlocks {pandoc.RawBlock("latex", latex_header())}}
       local own = doc.meta["header-includes"]
       if own and pandoc.utils.type(own) == "List" then
         header:extend(own)
