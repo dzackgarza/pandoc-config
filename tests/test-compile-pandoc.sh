@@ -69,6 +69,10 @@ printf 'See [@NoSuchKey2099].\n' > unknown.md
 check "export fails" bash -c "! compile '$SCRATCH/refs.bib' unknown.md unknown"
 check "no PDF is written" bash -c "! ls unknown-*.pdf"
 check "the failure names the key" grep -q "Citation 'NoSuchKey2099'" unknown.log
+check "an author who asked for it gets the PDF" \
+  bash -c "PANDOC_UNDEFINED_REFERENCES=warn compile '$SCRATCH/refs.bib' unknown.md wanted && ls wanted-*.pdf"
+check "with a warning that names the key" \
+  bash -c "grep -A1 'Undefined citations or references:' wanted.log | grep -q \"Citation 'NoSuchKey2099'\""
 
 echo "[3/5] a missing bibliography fails the export before pandoc runs"
 check "export fails" bash -c "! compile /nonexistent/refs.bib references.md nobib"

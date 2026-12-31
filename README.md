@@ -452,7 +452,7 @@ just pandoc::preview notes.md pdf research_draft.tex
 
 | Recipe | Does |
 | --- | --- |
-| `compile-pandoc`, `compile-pandoc-project` | markdown to PDF through a LaTeX template and latexmk; the bibliographies are the files of `PANDOC_BIB_SOURCE` (separated by `:`, empty for none), else `ZOTERO_GLOBAL_BIB` |
+| `compile-pandoc`, `compile-pandoc-project` | markdown to PDF through a LaTeX template and latexmk; the bibliographies are the files of `PANDOC_BIB_SOURCE` (separated by `:`, empty for none), else `ZOTERO_GLOBAL_BIB`. A citation or reference without a target fails the run, and the PDF stays in the build directory; with `PANDOC_UNDEFINED_REFERENCES=warn` the run names each one and writes the PDF |
 | `compile-tex` | a LaTeX project with latexmk and the global bibliography |
 | `compile-html` | a Pandoc note to standalone HTML: the preview template, MathJax 4 with the central macros, TikZ figures as inline SVG, citeproc with the bibliographies of `bib_source` (as for `compile-pandoc`). The output appears only after a build without error: a missing tool, a figure that does not compile and an unknown citation stop the build, and the previous file stays |
 | `preview` | compile a markdown file and recompile on every change (entr), viewing the PDF in zathura |

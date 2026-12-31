@@ -10,6 +10,12 @@ PROJECT_BUILD_DIR := env_var_or_default("PANDOC_BUILD_DIR", BUILD_DIR_PANDOC)
 
 CROSSREF_MODE := env_var_or_default("PANDOC_CROSSREF", "crossref")
 
+# What a citation or a reference without a target does to a PDF: "error"
+# keeps the PDF in the build directory and fails, for a run that nobody
+# watches; "warn" names each one and writes the PDF, as latexmk and the LaTeX
+# editors do, for an author who asked for the PDF all the same.
+UNDEFINED_REFERENCES := env_var_or_default("PANDOC_UNDEFINED_REFERENCES", "error")
+
 PANDOC_WRITER := env_var_or_default("PANDOC_WRITER", "latex")
 
 TOP_LEVEL_DIVISION := env_var_or_default("PANDOC_TOP_LEVEL_DIVISION", "default")
@@ -327,6 +333,13 @@ _compile-pandoc-tex crossref_mode template bib_source build_dir +input_files:
 [script("bash")]
 _compile-pandoc-latexmk output_name build_dir:
   set -euo pipefail
+  case "{{UNDEFINED_REFERENCES}}" in
+    error | warn) ;;
+    *)
+      echo "❌ _compile-pandoc-latexmk: unknown PANDOC_UNDEFINED_REFERENCES '{{UNDEFINED_REFERENCES}}' (expected 'error' or 'warn')" >&2
+      exit 1
+      ;;
+  esac
   ROOT="{{invocation_directory()}}"
   cd "$ROOT"
   cd "{{build_dir}}"
@@ -343,7 +356,11 @@ _compile-pandoc-latexmk output_name build_dir:
   fi
   UNDEFINED=$(grep -oE "(Citation|Reference) [\`'][^']+' on page [0-9]+ undefined" output.log \
     | sed -E "s/ on page [0-9]+ undefined//" | sort -u || true)
-  if [ -n "$UNDEFINED" ]; then
+  if [ -n "$UNDEFINED" ] && [ "{{UNDEFINED_REFERENCES}}" = "warn" ]; then
+    echo "⚠️  Undefined citations or references:"
+    echo "$UNDEFINED"
+    echo "⚠️  End of the undefined citations or references"
+  elif [ -n "$UNDEFINED" ]; then
     echo "❌ Undefined citations or references (PDF left in {{build_dir}}/output.pdf):" >&2
     echo "$UNDEFINED" >&2
     exit 1
