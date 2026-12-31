@@ -363,8 +363,25 @@ The filter loads no other Lua file of this repository.
   convention) after Pandoc applies the template, so a `$` in the figure
   never reaches the template engine. The count of lines before the marker
   maps a TeX `l.NN` line to the line of the figure body.
+- **The commands of the document.** A document defines commands
+  (`\newcommand`, `\DeclareMathOperator`, `\def`, ...) in raw TeX, and its
+  formulas use them, because Pandoc expands them there (`latex_macros`).
+  Pandoc does not expand them in a figure: a `tikzcd` environment, a code
+  block and an `\input` file reach the filter as written, and each figure is
+  a TeX job of its own. The filter therefore reads the blocks in the order of
+  the document (`traverse = "topdown"`), collects the definitions, and puts
+  the ones that the figure uses, also through another command, before
+  `\begin{document}` of its job. The rules are those of the Pandoc reader: a
+  definition holds for the figures after it, a second `\newcommand` of a
+  name is ignored, and `\renewcommand` and `\def` replace. A definition of
+  the document wins over the command of the preamble, and one in the figure
+  itself wins over both. Only the used ones go in, so that a change to one
+  command compiles only the figures that show it. A full-document `tikz`
+  block gets none. (Protocol 4 has this rule from its second release on: a
+  reader of the older one gets the same answers for a document without
+  definitions.)
 - **The cache key.** The SHA-1 of the figure after `\input` resolution, the
-  template text, `TIKZ_RENDER_CONTEXT_HASH` and the folder of the document.
+  template text, the definitions that it uses, `TIKZ_RENDER_CONTEXT_HASH` and the folder of the document.
   zettlr-pandoc gives a digest of the whole template, package and input
   graph in `TIKZ_RENDER_CONTEXT_HASH`, because the template itself only
   says `\usepackage{dzg-tikz}`. The folder is in the key because TeX loads

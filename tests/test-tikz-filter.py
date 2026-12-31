@@ -405,6 +405,49 @@ def test_lookup_record() -> None:
             )
 
 
+def test_document_macros() -> None:
+    """A figure draws the commands that the document defines before it."""
+    fixture = FIXTURES / "document-macros" / "input.md"
+    assert_html(
+        "a raw and a fenced figure draw with the commands of the document",
+        fixture,
+        lambda soup: len(soup.find_all("svg")) == 2,
+    )
+
+    def one_figure(definition: str, body: str) -> str:
+        return f"{definition}\n\n\\begin{{tikzcd}}\n{body}\n\\end{{tikzcd}}\n"
+
+    def key(text: str) -> str:
+        with tempfile.TemporaryDirectory() as work:
+            source = Path(work) / "input.md"
+            source.write_text(text)
+            env = {**os.environ, "SVG_DIR": work, "TIKZ_CACHE_ONLY": "1"}
+            stderr = pandoc_transform(source, "html", env).stderr
+        return stderr.split("[tikzcd-cache-miss] ")[1].split()[0]
+
+    used = r"\newcommand{\figname}{%s}"
+    body = r"\figname & B"
+    if key(one_figure(used % "A", body)) != key(one_figure(used % "C", body)):
+        check("a changed command draws the figures that use it again")
+    else:
+        fail("a changed command draws the figures that use it again", "same key")
+    other = r"\newcommand{\figother}{%s}"
+    if key(one_figure(other % "A", "X & B")) == key(one_figure(other % "C", "X & B")):
+        check("a changed command keeps the figures that do not use it")
+    else:
+        fail("a changed command keeps the figures that do not use it", "new key")
+
+    late = "\\begin{tikzcd}\n\\figlate\n\\end{tikzcd}\n\n\\newcommand{\\figlate}{L}\n"
+    with tempfile.TemporaryDirectory() as work:
+        source = Path(work) / "input.md"
+        source.write_text(late)
+        cp = pandoc_transform(source, "latex", {**os.environ, "SVG_DIR": work})
+    if "[tikzcd-figure-error] 2|Undefined control sequence.|" in cp.stderr:
+        check("a command defined after the figure is unknown in it, as in TeX")
+    else:
+        fail("a command defined after the figure is unknown in it, as in TeX", cp.stderr[-600:])
+
+
 def test_bad_tikz_crashes() -> None:
     """Invalid tikz must fail loudly and carry the actual lualatex transcript."""
     path = FIXTURES / "bad-tikz" / "input.md"
@@ -465,6 +508,12 @@ def main() -> None:
             [
                 test_edit_input,
                 test_lookup_record,
+            ],
+        ),
+        (
+            "commands of the document",
+            [
+                test_document_macros,
             ],
         ),
         (
