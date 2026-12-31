@@ -18,12 +18,12 @@ UNDEFINED_REFERENCES := env_var_or_default("PANDOC_UNDEFINED_REFERENCES", "error
 
 PANDOC_WRITER := env_var_or_default("PANDOC_WRITER", "latex")
 
-TOP_LEVEL_DIVISION := env_var_or_default("PANDOC_TOP_LEVEL_DIVISION", "default")
+TOP_LEVEL_DIVISION := env_var_or_default("PANDOC_TOP_LEVEL_DIVISION", "")
 
 export PANDOC_DIR := home_dir() / ".pandoc"
 export TEXINPUTS := ".:" + home_dir() + "/.pandoc/styles//:" + home_dir() + "/.pandoc/macros//:" + home_dir() + "/.pandoc/config//:" + home_dir() + "/.pandoc:" + home_dir() + "/.pandoc/figures:" + env_var_or_default("TEXINPUTS", "")
 
-test_suites := "_test-mathjax _test-macros _test-templates _test-tikz _test-tikz-filter _test-lamport-proof _test-wikilinks _test-math-delimiters _test-posets _test-compile-pandoc _test-compile-html _test-hide-solutions _test-stripmacros _test-theorem-tables _test-plain-clone _test-staleness-report"
+test_suites := "_test-mathjax _test-macros _test-templates _test-tikz _test-tikz-filter _test-lamport-proof _test-wikilinks _test-math-delimiters _test-posets _test-compile-pandoc _test-compile-html _test-hide-solutions _test-stripmacros _test-theorem-tables _test-cross-references _test-plain-clone _test-staleness-report"
 
 [doc("Compile a Markdown file to a PDF in a sandbox, show it in zathura and compile it again at each change")]
 [script("bash")]
@@ -202,10 +202,9 @@ compile-html input_file output_file bib_source=PROJECT_BIB_SOURCE:
   TOOLS=(pandoc lualatex pdf2svg)
   case "{{CROSSREF_MODE}}" in
     crossref)
-      CROSSREF_ARGS=(-F pandoc-crossref -M cref=true)
       TOOLS+=(pandoc-crossref)
       ;;
-    no-crossref) ;;
+    no-crossref) CROSSREF_ARGS=(-M crossref=false) ;;
     *)
       echo "❌ compile-html: unknown PANDOC_CROSSREF '{{CROSSREF_MODE}}' (expected 'crossref' or 'no-crossref')" >&2
       exit 1
@@ -249,6 +248,8 @@ compile-html input_file output_file bib_source=PROJECT_BIB_SOURCE:
       --lua-filter="{{source_directory()}}/filters/include.lua" \
       --lua-filter="{{source_directory()}}/filters/citation-forms.lua" \
       "${CROSSREF_ARGS[@]}" \
+      -M numbering-template="$(basename "{{DEFAULT_TEMPLATE}}")" \
+      --lua-filter="{{source_directory()}}/filters/cross-references.lua" \
       --lua-filter="{{source_directory()}}/filters/convert_amsthm_envs.lua" \
       --lua-filter="{{source_directory()}}/filters/tikzcd.lua" \
       --lua-filter="{{source_directory()}}/filters/strip_unanswered_questions_tag.lua" \
@@ -287,8 +288,8 @@ _compile-pandoc-tex crossref_mode template bib_source build_dir +input_files:
   set -euo pipefail
   CROSSREF_ARGS=()
   case "{{crossref_mode}}" in
-    crossref) CROSSREF_ARGS=(-F pandoc-crossref -M cref=true) ;;
-    no-crossref) ;;
+    crossref) ;;
+    no-crossref) CROSSREF_ARGS=(-M crossref=false) ;;
     *)
       echo "❌ _compile-pandoc-tex: unknown crossref_mode '{{crossref_mode}}' (expected 'crossref' or 'no-crossref')" >&2
       exit 1
@@ -310,6 +311,13 @@ _compile-pandoc-tex crossref_mode template bib_source build_dir +input_files:
     BIB_ARGS+=(--bibliography="$bib")
   done
 
+  DIVISION="{{TOP_LEVEL_DIVISION}}"
+  if [ -z "$DIVISION" ]; then
+    DIVISION="$(pandoc /dev/null --from=markdown --to=plain \
+      -M numbering-template="$(basename "{{template}}")" \
+      --lua-filter="{{source_directory()}}/filters/top-level-division.lua")"
+  fi
+
   pandoc "${@:5}" \
       --to="{{PANDOC_WRITER}}" \
       --from=markdown+tex_math_single_backslash+wikilinks_title_after_pipe \
@@ -317,6 +325,7 @@ _compile-pandoc-tex crossref_mode template bib_source build_dir +input_files:
       --lua-filter="{{source_directory()}}/filters/include.lua" \
       --lua-filter="{{source_directory()}}/filters/citation-forms.lua" \
       "${CROSSREF_ARGS[@]}" \
+      --lua-filter="{{source_directory()}}/filters/cross-references.lua" \
       --lua-filter="{{source_directory()}}/filters/convert_amsthm_envs.lua" \
       --lua-filter="{{source_directory()}}/filters/select_images.lua" \
       --natbib \
@@ -324,7 +333,7 @@ _compile-pandoc-tex crossref_mode template bib_source build_dir +input_files:
       --template={{template}} \
       --biblatex \
       --number-sections \
-      --top-level-division={{TOP_LEVEL_DIVISION}} \
+      --top-level-division="$DIVISION" \
       --toc --toc-depth=2 \
       -s -o "{{build_dir}}/output.tex"
 
@@ -561,6 +570,10 @@ _test-compile-pandoc:
 [doc("Compile captionless tables inside theorem-family divs")]
 _test-theorem-tables:
   bash "{{source_directory()}}/tests/test-theorem-tables.sh"
+
+[doc("Compare the numbers of references in HTML with those of the PDF for each numbering")]
+_test-cross-references:
+  bash "{{source_directory()}}/tests/test-cross-references.sh"
 
 [doc("Build a note to standalone HTML; a build that cannot finish keeps the previous HTML")]
 _test-compile-html:

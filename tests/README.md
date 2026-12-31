@@ -124,7 +124,7 @@ checkout.
 
 | Step | What it proves |
 | --- | --- |
-| 1 | The `ref_prefixes` table of `filters/convert_amsthm_envs.lua` has the keys of `THEOREM_DIV_PREFIXES` in zettlr-pandoc (`source/common/util/pandoc-quick-reference.ts`). The test holds the one copy of that list in this repository, so a prefix that one repository adds, removes or renames fails it. `not` is a Lua keyword, so the table writes it as `["not"]=true`. |
+| 1 | The theorem prefixes of `filters/authoring.json` are the keys of `THEOREM_DIV_PREFIXES` in zettlr-pandoc, which generates its table from that file. The test holds the one copy of that list in this repository, so a prefix that is added, removed or renamed by mistake fails it. |
 | 2 | Two ordered inputs: the content of the first file comes before the content of the second; a theorem div with an id has its `\label`; `@thm:` citations become `\cref`, with the prefix, the suffix, the suppressed form (`\ref`) and the clusters of the authored text; a bibliography citation stays `\autocite`. The LaTeX writer wraps lines, so a match of more than one word runs on a copy with the whitespace collapsed. |
 | 3 | A file name with a space stays one argument, and its content goes in its place in the order. |
 | 4 | A proof div has no number and no label; an empty key gives no `\label{thm:}`. |

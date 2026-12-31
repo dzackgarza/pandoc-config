@@ -23,17 +23,20 @@
   font-style: italic;
 }
 
-/* ---- environment labels via ::before ---- */
+/* ---- environment labels via ::before ----
+ * cross-references.lua writes "Theorem 1.2 (Title)." into a numbered
+ * environment and gives it data-number. The label here is for a page that
+ * was written without that filter. */
 
-.theorem::before,
-.lemma::before,
-.proposition::before,
-.corollary::before,
-.definition::before,
-.exercise::before,
-.problem::before,
+.theorem:not([data-number])::before,
+.lemma:not([data-number])::before,
+.proposition:not([data-number])::before,
+.corollary:not([data-number])::before,
+.definition:not([data-number])::before,
+.exercise:not([data-number])::before,
+.problem:not([data-number])::before,
+.remark:not([data-number])::before,
 .solution::before,
-.remark::before,
 .fact::before,
 .proof::before {
   font-weight: bold;
@@ -42,32 +45,32 @@
   margin-bottom: 0.25em;
 }
 
-.theorem::before {
+.theorem:not([data-number])::before {
   content: "Theorem.";
 }
-.lemma::before {
+.lemma:not([data-number])::before {
   content: "Lemma.";
 }
-.proposition::before {
+.proposition:not([data-number])::before {
   content: "Proposition.";
 }
-.corollary::before {
+.corollary:not([data-number])::before {
   content: "Corollary.";
 }
-.definition::before {
+.definition:not([data-number])::before {
   content: "Definition.";
 }
-.exercise::before {
+.exercise:not([data-number])::before {
   content: "Exercise.";
 }
-.problem::before {
+.problem:not([data-number])::before {
   content: "Problem.";
+}
+.remark:not([data-number])::before {
+  content: "Remark.";
 }
 .solution::before {
   content: "Solution.";
-}
-.remark::before {
-  content: "Remark.";
 }
 .fact::before {
   content: "Fact.";

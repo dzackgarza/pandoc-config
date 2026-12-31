@@ -18,10 +18,11 @@ check() {
 
 echo "[1/9] theorem prefix registry matches zettlr-pandoc"
 EXPECTED_PREFIXES="ass clm conj cons conv cor def ex exr lem not obs prob prop qst rmk thm warn"
-ACTUAL_PREFIXES=$(sed -n '/^local ref_prefixes = {/,/^}/p' \
-    "$REPO/filters/convert_amsthm_envs.lua" \
-  | grep -oE '(\["?)?[a-z]+("?\])?=true' | sed -E 's/^\["?//; s/"?\]?=true$//' | sort | xargs)
-check "filter ref_prefixes == THEOREM_DIV_PREFIXES keys ($EXPECTED_PREFIXES)" \
+ACTUAL_PREFIXES=$(python3 -c '
+import json, sys
+print(*sorted(row["prefix"] for row in json.load(open(sys.argv[1]))["theorems"]))
+' "$REPO/filters/authoring.json")
+check "theorem prefixes of authoring.json == THEOREM_DIV_PREFIXES keys ($EXPECTED_PREFIXES)" \
   test "$ACTUAL_PREFIXES" = "$EXPECTED_PREFIXES"
 
 mkdir -p "$SCRATCH/workspace"

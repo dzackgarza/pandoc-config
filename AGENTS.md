@@ -151,9 +151,10 @@ reason for a recipe goes in this section.
   `\label`/`\Cref` and has no crossref references does not need it, and the
   block clashes with the caption and sidenotes packages.
 - **`PANDOC_TOP_LEVEL_DIVISION`** is the `--top-level-division` of the
-  compile-pandoc family: `default` (Pandoc chooses from the document class),
-  `section`, `chapter` or `part`. A book whose `#` headings are parts sets
-  `part`.
+  compile-pandoc family: `default`, `section`, `chapter` or `part`. Without
+  the variable it is the `topLevelDivision` of the numbering of the template
+  (`filters/authoring.json`): Pandoc can't see the document class inside a
+  template, and `\section` in a class with chapters gives `0.1`.
 - **`DEFAULT_TEMPLATE`** is the one name of the default LaTeX template:
   `compile-pandoc` has it as its default, and `compile-pandoc-project` uses
   it for a template argument of `''` or `-` (its template argument is
@@ -173,16 +174,20 @@ reason for a recipe goes in this section.
   documents (the Zettlr editor and the Flowmark lint read them so).
   `wikilinks.lua` runs before `include.lua` adds the headings of included
   files, and applies the resolutions that `PANDOC_WIKILINKS` names.
-  pandoc-crossref runs after `include.lua`, so it sees the whole document,
-  and before `convert_amsthm_envs.lua`: it passes theorem divs and `@thm:`
-  citations through unchanged.
+  `cross-references.lua`, which runs pandoc-crossref, is after
+  `include.lua`, so it sees the whole document, and before
+  `convert_amsthm_envs.lua`, which makes TeX of the theorem divs that it
+  counts. The numbers of HTML and of the PDF come from one set of rules
+  (README.md, `cross-references.lua`), so a change of a counter in `styles/`
+  or `templates/` changes `numbering` of `filters/authoring.json` too, and
+  `just _test-cross-references` compares them.
 - **The latexmk stage (`_compile-pandoc-latexmk`)** adds the invocation
   directory to `BIBINPUTS`, so a relative bibliography is found. It reads
   the undefined citations and references from the log of the last LaTeX
   pass and fails on each, with the PDF left in the build folder.
 - **`compile-html`** writes a staged file beside its target and renames it
   only after a build without error (see "Note HTML is `compile-html`"
-  above). `--citeproc` is after the filters, so pandoc-crossref takes its
+  above). `--citeproc` is after the filters, so `cross-references.lua` takes its
   references first. `HTML_MATHJAX_URL` pins one release of the MathJax major
   version that `templates/pandoc_preview_template.html` configures.
 - **`preview`** builds in a temporary folder. `compile-pandoc` copies the

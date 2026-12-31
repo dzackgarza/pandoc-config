@@ -274,36 +274,20 @@ img {
 
 <!-- pandoc-preview: amsthm environments + Obsidian callouts -->
 <style type="text/css">
-/* amsthm environments: convert_amsthm_envs.lua emits <div class="<env> proofenv">;
-   the visible "<Env>." label is supplied here via ::before. */
+/* amsthm environments: convert_amsthm_envs.lua emits <div class="<env> proofenv">,
+   and cross-references.lua writes its head, "Theorem 1.2 (Title).", into the text.
+   An environment without a number has its label from here. */
 .proofenv { display: block; margin: 12px 0; font-style: normal; }
-.theorem::before, .lemma::before, .proposition::before, .corollary::before,
-.definition::before, .exercise::before, .problem::before, .solution::before,
-.remark::before, .fact::before, .proof::before, .example::before,
-.conjecture::before, .claim::before, .observation::before, .question::before,
-.assumption::before, .warning::before {
+.theorem-head { font-style: italic; }
+.solution::before, .fact::before, .proof::before {
   font-weight: bold; font-style: italic; display: block; margin-bottom: 0.25em;
 }
-.theorem::before { content: "Theorem."; }
-.lemma::before { content: "Lemma."; }
-.proposition::before { content: "Proposition."; }
-.corollary::before { content: "Corollary."; }
-.definition::before { content: "Definition."; }
-.exercise::before { content: "Exercise."; }
-.problem::before { content: "Problem."; }
 .solution::before { content: "Solution."; }
-.remark::before { content: "Remark."; }
 .fact::before { content: "Fact."; }
 .proof::before { content: "Proof."; }
-.example::before { content: "Example."; }
-.conjecture::before { content: "Conjecture."; }
-.claim::before { content: "Claim."; }
-.observation::before { content: "Observation."; }
-.question::before { content: "Question."; }
-.assumption::before { content: "Assumption."; }
-.warning::before { content: "Warning."; }
 .theorem, .lemma, .proposition, .corollary, .definition, .example,
-.conjecture, .claim, .observation, .question, .assumption {
+.conjecture, .claim, .observation, .question, .assumption,
+.construction, .notation, .convention {
   border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
   border-left: 5px solid #955670;
   background-color: color-mix(in srgb, currentColor 8%, transparent);

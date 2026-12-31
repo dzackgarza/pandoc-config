@@ -1,4 +1,7 @@
-local file = assert(io.open(os.getenv("HOME") .. "/.pandoc/filters/authoring.json", "r"))
+-- Loaded as a library, this file is not PANDOC_SCRIPT_FILE; its own path
+-- gives the checkout that the running filter belongs to.
+local directory = pandoc.path.directory(debug.getinfo(1, "S").source:sub(2))
+local file = assert(io.open(pandoc.path.join({directory, "authoring.json"}), "r"))
 local language = pandoc.json.decode(assert(file:read("*a")))
 file:close()
 local prefixes = {}
@@ -18,6 +21,17 @@ for class, label in pairs(language.numberedOnly) do
   language.labels[class] = label
   language.classes[class] = class
 end
+-- Whether a div of this class is a numbered theorem. A proof has no number.
+function language.numbers_theorem(class)
+  return language.labels[class] ~= nil
+end
+
+-- How the TeX template of a document counts.
+function language.numbering_scheme(template)
+  local numbering = language.numbering
+  return numbering.schemes[numbering.templates[template] or numbering.defaultScheme]
+end
+
 function language.is_theorem_key(key)
   return prefixes[key:match("^([^:]+):.")] ~= nil
 end
@@ -29,18 +43,27 @@ local function is_plain(citation)
     and citation.mode ~= "SuppressAuthor"
 end
 
-function language.references(el, format, command_name, group)
-  local has_theorem_key = false
+-- The theorem class of a key such as thm:main, or nil for another key.
+function language.class_of_key(key)
+  return prefixes[key:match("^([^:]+):.") or ""]
+end
+
+-- Writes the cross references of a citation. `refer(keys, number_only)` gives
+-- the inlines for keys that stand together; a key that `is_key` refuses stays
+-- a citation of the bibliography. Without `group`, each key stands alone.
+function language.resolve_references(el, refer, group, is_key)
+  is_key = is_key or is_theorem_key
+  local has_key = false
   local all_plain = true
   for _, citation in ipairs(el.citations) do
-    if is_theorem_key(citation.id) then
-      has_theorem_key = true
+    if is_key(citation.id) then
+      has_key = true
       all_plain = all_plain and is_plain(citation)
     else
       all_plain = false
     end
   end
-  if not has_theorem_key then
+  if not has_key then
     return nil
   end
 
@@ -49,7 +72,7 @@ function language.references(el, format, command_name, group)
     for _, citation in ipairs(el.citations) do
       table.insert(keys, citation.id)
     end
-    return pandoc.RawInline(format, command_name .. "{" .. table.concat(keys, ",") .. "}")
+    return refer(keys, false)
   end
 
   local out = pandoc.Inlines{}
@@ -57,7 +80,7 @@ function language.references(el, format, command_name, group)
   local bibliography_run = {}
   local previous = nil
   local function separator(kind)
-    if previous == "theorem" and kind == "theorem" then
+    if previous == "reference" and kind == "reference" then
       out:insert(pandoc.Str(";"))
       out:insert(pandoc.Space())
     elseif previous ~= nil then
@@ -67,8 +90,8 @@ function language.references(el, format, command_name, group)
   end
   local function flush_run()
     if #run > 0 then
-      separator("theorem")
-      out:insert(pandoc.RawInline(format, command_name .. "{" .. table.concat(run, ",") .. "}"))
+      separator("reference")
+      out:extend(refer(run, false))
       run = {}
     end
   end
@@ -80,7 +103,7 @@ function language.references(el, format, command_name, group)
     end
   end
   for _, citation in ipairs(el.citations) do
-    if not is_theorem_key(citation.id) then
+    if not is_key(citation.id) then
       flush_run()
       table.insert(bibliography_run, citation)
     elseif group and is_plain(citation) then
@@ -89,15 +112,14 @@ function language.references(el, format, command_name, group)
     else
       flush_run()
       flush_bibliography_run()
-      separator("theorem")
+      separator("reference")
       for _, inline in ipairs(citation.prefix) do
         out:insert(inline)
       end
       if #citation.prefix > 0 then
         out:insert(pandoc.Space())
       end
-      local command = citation.mode == "SuppressAuthor" and "\\ref{" or command_name .. "{"
-      out:insert(pandoc.RawInline(format, command .. citation.id .. "}"))
+      out:extend(refer({citation.id}, citation.mode == "SuppressAuthor"))
       for _, inline in ipairs(citation.suffix) do
         out:insert(inline)
       end
@@ -106,6 +128,14 @@ function language.references(el, format, command_name, group)
   flush_run()
   flush_bibliography_run()
   return out
+end
+
+-- The references of a citation as one TeX command, such as \cref.
+function language.references(el, format, command_name, group)
+  return language.resolve_references(el, function(keys, number_only)
+    local command = number_only and "\\ref" or command_name
+    return pandoc.Inlines{pandoc.RawInline(format, command .. "{" .. table.concat(keys, ",") .. "}")}
+  end, group)
 end
 
 function language.render_term(el, lookup, destination)

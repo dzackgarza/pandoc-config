@@ -493,6 +493,7 @@ stylesheets and the generated MathJax macros.
 | --- | --- |
 | `tikzcd.lua` | compiles TikZ and tikz-cd blocks and `\input` figures to SVG or PDF |
 | `convert_amsthm_envs.lua` | fenced divs (`::: {.Theorem}`) to theorem environments |
+| `cross-references.lua` | the numbers and the text of each reference to a section, formula, figure, table, listing or theorem; runs pandoc-crossref |
 | `lamport_proof.lua` | structured (Lamport) proofs in markdown |
 | `include.lua` | include other markdown files |
 | `citation-forms.lua` | an authored citation form of `citation-forms.json` (`@stacks-04WM`) cites its work, with a link to the item; `compile-pandoc` and `compile-html` run it |
@@ -506,6 +507,32 @@ stylesheets and the generated MathJax macros.
 | `math-macros.lua` | removes the macro definitions of `templates/css/math-macros.md` from the document |
 | `context-mathml.lua` | gives ConTeXt each formula as MathML, for its `mathml` module |
 | `components.lua`, `post-navigation.lua`, `youtube.lua`, `select_images.lua`, `semanticlean.lua` | blog components, navigation, embeds, image selection, make4ht HTML cleanup |
+
+### `cross-references.lua`
+
+Each output of a document has the same numbers and the same words: `lemma 1A.2`
+in the PDF is `lemma 1A.2` in the HTML, in Word and in the Zettlr editor. In a
+PDF, TeX counts. No other format has a counter, so the filter counts for it as
+the TeX template of the document does. The rules are `numbering` of
+`authoring.json`, and the editor reads the same rules:
+
+- `templates` gives a template its scheme; each other template has
+  `defaultScheme`. `-M numbering-template=ams-article.tex` names the template
+  of a document whose output is not TeX.
+- `sections` has the counter of each heading level, `theorems` and `within`
+  say at which level a counter starts again, and `topLevelDivision` is what a
+  heading of level 1 is in the document class. `compile-pandoc` gives it to
+  Pandoc unless `PANDOC_TOP_LEVEL_DIVISION` is set.
+- `mathEnvironments` has the environments of raw TeX whose rows have numbers.
+
+A template with other counters gets a scheme of its own there and a line in
+`tests/test-cross-references.sh`, which compiles one document to PDF and to
+HTML with each template and compares the references.
+
+The filter runs pandoc-crossref for the captions and the formula numbers. It
+does not use the references of pandoc-crossref: in TeX they drop the authored
+text of `[see @fig:a, left]`, and they know no theorem. It is before
+`convert_amsthm_envs.lua` in a chain, which needs the theorem divs.
 
 ### `convert_amsthm_envs.lua`
 

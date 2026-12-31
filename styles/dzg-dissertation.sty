@@ -49,6 +49,11 @@
 \@ifundefined{thm@headfont}{\def\thm@headfont{\bfseries}}{}
 \makeatother
 
+% Cleveref learns the name of each environment from \newtheorem, so it comes
+% before them: a lemma, which shares the counter of theorem, is cited as
+% "lemma" only then.
+\RequirePackage{cleveref}
+
 \theoremstyle{plain}
 \newtheorem{theorem}{Theorem}[subsection]
 \renewcommand{\thetheorem}{\thesubsection.\arabic{theorem}}
@@ -94,8 +99,5 @@
 \providecommand{\pandocbounded}[1]{#1}
 \makeatother
 \setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
-
-% Cleveref last: it hooks into the packages above
-\RequirePackage{cleveref}
 
 \endinput

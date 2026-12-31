@@ -186,8 +186,8 @@
 }
 \newtheorem{problem}{Problem}
 \numberwithin{problem}{subsection} 
-\newtheoremstyle{claim} {0.6em}                   {0.2em}                   {\normalfont}           {}            {\bfseries}              {}                      {0.25em}              {\thmname{#1}\thmnote{{ #3}}: }\theoremstyle{claim}
-\newtheorem*{claim}{Claim}
+\newtheoremstyle{claim} {0.6em}                   {0.2em}                   {\normalfont}           {}            {\bfseries}              {}                      {0.25em}              {\thmname{#1}\thmnumber{ #2}\thmnote{{ #3}}: }\theoremstyle{claim}
+\newtheorem{claim}[theorem]{Claim}
 
 \newtheoremstyle{solution}{0em}{0.5em}{\normalfont}{\parindent}{\bfseries}{:}{\newline}{\thmname{#1}\thmnumber{ #2}\thmnote{{ (#3)}}}\tcolorboxenvironment{solution}{
   boxrule=1pt,

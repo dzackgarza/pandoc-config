@@ -61,6 +61,12 @@
 % Spectral sequences diagram package
 \RequirePackage{spectralsequences}
 
+% Cleveref after the packages that it hooks into and before the theorem
+% environments: \newtheorem tells it the name of each environment only then.
+% Without the name a lemma, which shares the counter of theorem, is cited as
+% "theorem".
+\RequirePackage{cleveref}
+
 \if@dzgarxiv
   \input{environments-arxiv}
 \else
@@ -79,8 +85,7 @@
 \makeatother
 \setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
 
-% Cleveref: must be loaded last (hooks into other packages' references)
-\RequirePackage{cleveref}
+% The words of a reference
 \crefname{figure}{fig.}{figs.}
 \Crefname{figure}{Fig.}{Figs.}
 \crefname{equation}{equation}{eqns.}
