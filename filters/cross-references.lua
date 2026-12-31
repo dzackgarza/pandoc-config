@@ -620,6 +620,18 @@ function Pandoc(doc)
     if doc.meta.cref == nil then
       doc.meta.cref = true
     end
+    if crossref then
+      -- The header of pandoc-crossref uses \AtEndPreamble of etoolbox, which a
+      -- template of the author's own need not load.
+      local header = pandoc.MetaList {pandoc.MetaBlocks {pandoc.RawBlock("latex", "\\usepackage{etoolbox}")}}
+      local own = doc.meta["header-includes"]
+      if own and pandoc.utils.type(own) == "List" then
+        header:extend(own)
+      elseif own then
+        header:insert(own)
+      end
+      doc.meta["header-includes"] = header
+    end
     return run(resolved(doc, refer_in_tex, accepts))
   end
 
@@ -643,9 +655,6 @@ function Pandoc(doc)
   doc = finished(run(doc))
   for key in pairs(own) do
     doc.meta[key] = nil
-  end
-  if NUMBERS_HEADINGS then
-    PANDOC_WRITER_OPTIONS.number_sections = true
   end
   return doc
 end
