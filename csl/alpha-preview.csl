@@ -46,7 +46,24 @@
 
   <citation collapse="citation-label">
     <layout prefix="[" suffix="]" delimiter=", ">
-      <text variable="citation-label"/>
+      <group delimiter=", ">
+        <text variable="citation-label"/>
+        <group>
+          <!-- As BibLaTeX prints a postnote in the PDF: "p." only before a number. -->
+          <choose>
+            <if locator="section">
+              <label variable="locator" form="symbol"/>
+            </if>
+            <else-if locator="page" match="none">
+              <label variable="locator" form="short" suffix=" "/>
+            </else-if>
+            <else-if is-numeric="locator">
+              <label variable="locator" form="short" suffix=" "/>
+            </else-if>
+          </choose>
+          <text variable="locator"/>
+        </group>
+      </group>
     </layout>
   </citation>
 

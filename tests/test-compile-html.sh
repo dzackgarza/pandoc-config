@@ -64,6 +64,7 @@ title: "A Note On Points"
 
 
 The set $\theset{x \in X \st x^2 = 1}$ is finite, following [@FS86] and [@stacks-04WM].
+The bound is in [@FS86, Section 5, the second proof].
 
 \begin{tikzcd}
 A \arrow[r, "f"] & B
@@ -88,6 +89,7 @@ check "a display with & is an align* environment" \
   bash -c "command tr '\n' ' ' < note.html | grep -qE 'class=\"math display\">[[:space:]]*\\\\begin\{align\*\}[[:space:]]*A &amp;\\\\to B'"
 check "the figure is an inline SVG" bash -c "grep -A2 'class=\"tikzcd' note.html | grep -q '<svg'"
 check "the citation is resolved" grep -q 'Friedman' note.html
+check "the citation prints its locator" bash -c "command tr '\n' ' ' < note.html | sed 's/<[^>]*>//g' | grep -qF '86, §5, the second proof]'"
 check "a citation form links to its tag" grep -q 'href="https://stacks.math.columbia.edu/tag/04WM"' note.html
 check "no temporary output is left beside the target" bash -c "! ls -A | grep -q '^\.note\.html\.'"
 
