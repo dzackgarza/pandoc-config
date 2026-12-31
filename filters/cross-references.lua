@@ -20,7 +20,7 @@ local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
 local language = dofile(pandoc.path.join({directory, "authoring.lua"}))
 local stringify = pandoc.utils.stringify
 
-local TEX = FORMAT:match "latex" or FORMAT:match "beamer" or FORMAT:match "context"
+local TEX = FORMAT:match "latex" or FORMAT:match "beamer"
 local HTML = FORMAT:match "html" or FORMAT:match "^epub"
   or pandoc.List({"revealjs", "slidy", "s5", "dzslides", "slideous"}):includes(FORMAT)
 -- The writers that print the number of a heading that has one.
