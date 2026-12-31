@@ -793,6 +793,7 @@ Regenerate with `just readme-reference`.
 | `\WI` | 0 | `\mathrm{WI}` |
 | `\Zar` | 0 | `{\mathrm{Zar}}` |
 | `\alev` | 0 | `{\,\mathrm{a.e.}}` |
+| `\alg` | 0 | `{\mathrm{alg}}` |
 | `\amp` | 0 | `{\mathrm{amp}}` |
 | `\an` | 0 | `{\mathrm{an}}` |
 | `\can` | 0 | `{\mathrm{can}}` |
@@ -2113,9 +2114,8 @@ Regenerate with `just readme-reference`.
 | `\VectSp` | 0 | `{ \Vect }` |
 | `\VectBun` | 0 | `{ \VectBundle }` |
 | `\Bung` | 0 | `{ \Bun\qty{G}}` |
-| `\Alg` | 0 | `\mathsf{Alg}` |
+| `\Alg` | 0 | `{\mathsf{Alg}}` |
 | `\Hopf` | 0 | `\mathsf{Hopf}` |
-| `\alg` | 0 | `\Alg` |
 | `\scalg` | 0 | `\mathsf{sCAlg}` |
 | `\cAlg` | 0 | `{\mathsf{cAlg}}` |
 | `\calg` | 0 | `\mathsf{CAlg}` |

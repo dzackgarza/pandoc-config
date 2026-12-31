@@ -196,6 +196,7 @@
 \newcommand{\WI}{\mathrm{WI}}
 \newcommand{\Zar}{{\mathrm{Zar}}}
 \newcommand{\alev}{{\,\mathrm{a.e.}}}
+\newcommand{\alg}{{\mathrm{alg}}}
 \newcommand{\amp}{{\mathrm{amp}}}
 \newcommand{\an}{{\mathrm{an}}}
 \newcommand{\can}{{\mathrm{can}}}
@@ -1419,9 +1420,8 @@
 \newcommand{\VectSp}{{ \Vect }}
 \newcommand{\VectBun}{{ \VectBundle }}
 \newcommand{\Bung}{{ \Bun\qty{G}}}
-\newcommand{\Alg}{\mathsf{Alg}}
+\newcommand{\Alg}{{\mathsf{Alg}}}
 \newcommand{\Hopf}{\mathsf{Hopf}}
-\newcommand{\alg}{\Alg}
 \newcommand{\scalg}{\mathsf{sCAlg}}
 \newcommand{\cAlg}{{\mathsf{cAlg}}}
 \newcommand{\calg}{\mathsf{CAlg}}

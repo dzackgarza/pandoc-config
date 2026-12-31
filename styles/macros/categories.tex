@@ -1,8 +1,3 @@
-% ================================================================================
-% TIER 1: Simple category names (no arguments, basic font commands only)
-% ================================================================================
-
-% Basic Categories
 \newcommand{\Sets}{{\mathsf{Set}}}
 \newcommand{\Poset}{\mathsf{Poset}}
 \newcommand{\Groups}{{\mathsf{Group}}}
@@ -13,7 +8,6 @@
 \newcommand{\cof}{{\mathsf{cof}}}
 \newcommand{\fib}{{\mathsf{fib}}}
 
-% Modifiers
 \newcommand{\der}{{\mathsf{d}}}
 \newcommand{\dg}{{\mathsf{dg}}}
 \newcommand{\comm}{{\mathsf{C}}}
@@ -47,7 +41,6 @@
 \newcommand\Prinbun{{ \mathsf{PrinBun}}}
 \newcommand{\bung}{{\mathsf{Bun}_G}}
 
-% Rings
 \newcommand{\Local}{\mathsf{Local}}
 \newcommand{\Field}{\mathsf{Field}}
 \newcommand{\Number}{\mathsf{Number}}
@@ -65,7 +58,6 @@
 \newcommand{\DVR}{\mathsf{DVR}}
 \newcommand{\Dedekind}{\mathsf{Dedekind}}
 
-% Modules
 \newcommand{\Quat}{{\mathsf{Quat}}}
 \newcommand{\Mod}{{\mathsf{Mod}}}
 \newcommand{\modr}{ \modsright{R}}
@@ -90,16 +82,13 @@
 \newcommand{\semisimp}{{\mathsf{ss}}}
 \newcommand{\Hodge}{{\mathsf{Hodge}}}
 
-% Vector Spaces and Bundles
 \newcommand{\VectBundle}{{ \Bun\qty{\GL_r}}}
 \newcommand{\VectSp}{{ \Vect }}
 \newcommand{\VectBun}{{ \VectBundle }}
 \newcommand{\Bung}{{ \Bun\qty{G}}}
 
-% Algebras
-\newcommand{\Alg}{ \mathsf{Alg}}
+\newcommand{\Alg}{{\mathsf{Alg}}}
 \newcommand{\Hopf}{\mathsf{Hopf}}
-\newcommand{\alg}{\Alg}
 \newcommand{\scalg}{\mathsf{sCAlg}}
 \newcommand{\cAlg}{{\mathsf{cAlg}}}
 \newcommand{\calg}{\mathsf{CAlg}}
@@ -126,7 +115,6 @@
 \newcommand{\inftyGrpd}{{ \underset{\infty}{ \Grpd }}}
 \newcommand{\Algebroid}{{\mathsf{Algd}}}
 
-% Schemes and Sheaves
 \newcommand{\Loc}{\mathsf{Loc}}
 \newcommand{\Locsys}{\mathsf{LocSys}}
 \newcommand{\RingedSpace}{\mathsf{RingSp}}
@@ -157,7 +145,6 @@
 \newcommand{\Vark}{{ \Var_{/k}}}
 \newcommand{\Open}{{\mathsf{Open}}}
 
-% Homotopy
 \newcommand{\CW}{{\mathsf{CW}}}
 \newcommand{\ssets}{\mathsf{sSet}}
 \newcommand{\hoTop}{{\mathsf{hoTop}}}
@@ -175,7 +162,6 @@
 \newcommand{\TTC}{{\mathsf{TTC}}}
 \newcommand{\dchrmod}{{\derivedcat{\Ch(\rmod)}}}
 
-% Infinity Categories
 \newcommand{\Finset}{{\mathsf{FinSet}}}
 \newcommand{\Cat}{\mathsf{Cat}}
 \newcommand{\Fun}{{\mathsf{Fun}}}
@@ -187,12 +173,10 @@
 \newcommand{\core}{{ \mathsf{core}}}
 \newcommand{\Indcat}{ \mathsf{Ind}}
 
-% Prismatic and Solid
 \newcommand{\Prism}{\mathsf{Prism}}
 \newcommand{\Solid}{\mathsf{Solid}}
 \newcommand{\WCart}{\mathsf{WCart}}
 
-% Motivic
 \newcommand{\Quadform}{{\mathsf{QuadForm}}}
 \newcommand{\HI}{{\mathsf{HI}}}
 \newcommand{\DM}{{\mathsf{DM}}}
@@ -202,7 +186,6 @@
 \newcommand\CSA{\mathsf{CSA}}
 \newcommand{\CSS}{{ \mathsf{CSS}} }
 
-% Miscellaneous
 \newcommand{\FGL}{\mathsf{FGL}}
 \newcommand{\FI}{{\mathsf{FI}}}
 \newcommand{\CE}{{\mathsf{CE}}}
@@ -215,13 +198,8 @@
 \newcommand{\terminal}{{ 0_{\scriptscriptstyle \uparrow}}}
 \newcommand{\initial}{{ \mathscr \emptyset^{\scriptscriptstyle \downarrow}}}
 
-% Universal Constructions
 \newcommand{\equalizer}[4]{\operatorname{Eq}\qty{#3,#4} \longrightarrow #1 \mathrel{\underset{#4}{\overset{#3}{\rightrightarrows}}} #2}
 \newcommand{\coequalizer}[4]{#1 \mathrel{\underset{#4}{\overset{#3}{\rightrightarrows}}} #2 \longrightarrow \operatorname{Coeq}\qty{#3,#4}}
-
-% ================================================================================
-% TIER 2: Category names with arguments (1-9 args, basic math mode only)
-% ================================================================================
 
 \newcommand{\cat}[1]{\mathsf{#1}}
 \newcommand{\GSets}{{G\dash\mathsf{Set}}}
@@ -230,13 +208,11 @@
 \newcommand{\ChainCx}[1]{\mathsf{Ch}\qty{ #1 }}
 \newcommand{\Fieldsover}[1]{{ \mathsf{Fields}_{#1}}}
 
-% Torsors
 \newcommand{\torsors}[1]{{\mathsf{#1}\dash\mathsf{Torsors}}}
 \newcommand{\torsorsright}[1]{\mathsf{Torsors}\dash\mathsf{#1}}
 \newcommand{\torsorsleft}[1]{\mathsf{#1}\dash\mathsf{Torsors}}
 \newcommand{\bimods}[2]{\left( {#1}, {#2} \right)\dash\mathsf{biMod}}
 
-% Modules
 \newcommand{\modsleft}[1]{ {}_{#1}\Mod}
 \newcommand{\modsright}[1]{ \Mod_{#1}}
 \newcommand{\mods}[1]{ \modsleft{#1}}
@@ -244,32 +220,23 @@
 \newcommand{\grmods}[1]{{\mathsf{#1}\dash\mathsf{grMod}}}
 \newcommand{\comods}[1]{{\mathsf{#1}\dash\mathsf{coMod}}}
 
-% G-sets
 \newcommand{\gsetsleft}[1]{ {}_{#1}\Sets}
 \newcommand{\gsetsright}[1]{ \Sets_{#1}}
 \newcommand{\gset}[1]{\gsetsleft{#1}}
 \newcommand{\gsets}[1]{\gset{#1}}
 
-% Vector Bundles
 \newcommand{\VectBundlerk}[1]{{ \Bun\qty{\GL_{#1}}}}
 \newcommand{\VectBunrk}[1]{{ \VectBundlerk{#1}}}
 
-% Algebras
 \newcommand{\algs}[1]{{ {}_{#1} \Alg }}
 
-% Infinity Categories
 \newcommand{\inftycatn}[1]{{ \underset{\left( \infty, {#1} \right)}{ \Cat}  }}
 
-% G-Spaces
 \newcommand{\GSpaces}{{G\dash\mathsf{Spaces}}}
 \newcommand{\gspaces}[1]{{#1}\dash{\mathsf{Spaces}}}
 
-% Torsors (motivic)
 \newcommand{\Torsor}[1]{{\mathsf{#1}\dash\mathsf{Torsor}}}
 \newcommand{\Torsorleft}[1]{{\mathsf{#1}\dash\mathsf{Torsor}}}
 \newcommand{\Torsorright}[1]{{\mathsf{Torsor}\dash\mathsf{#1}}}
 
-% Adjunctions
-% \adj{C}{D}{F}{G} displays the adjoint pair F : C <-> D : G, with the left
-% adjoint above the arrows and the right adjoint below.
 \newcommand{\adj}[4]{#1 \mathrel{\underset{#4}{\overset{#3}{\rightleftarrows}}} #2}
