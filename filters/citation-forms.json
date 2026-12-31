@@ -1,0 +1,10 @@
+[
+  {
+    "name": "stacks",
+    "source": "stacks-{id}",
+    "pattern": "^stacks[-]([A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9])$",
+    "key": "The25",
+    "label": "Tag ",
+    "url": "https://stacks.math.columbia.edu/tag/"
+  }
+]
