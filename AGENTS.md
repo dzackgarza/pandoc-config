@@ -65,6 +65,7 @@ templates/                  # Pandoc document templates
 ├── research_paper.tex     # Research paper (amsart, arxiv mode)
 ├── homework_template.tex  # Homework problem sets
 ├── pandoc_problem_template.tex
+├── writer-support.latex  # Partial: the commands that Pandoc's LaTeX writer uses in the body
 ├── *.html, *.latex
 ├── css/                   # CSS for HTML templates
 └── metadata/              # YAML metadata files

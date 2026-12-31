@@ -53,8 +53,6 @@ $for(bibliography)$
 \addbibresource{$bibliography$}
 $endfor$
 
-\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
-
 $if(graphics)$
 \makeatletter
 \def\maxwidth{\ifdim\Gin@nat@width>\textwidth\textwidth\else\Gin@nat@width\fi}
@@ -66,9 +64,10 @@ $if(graphics)$
 \makeatother
 $endif$
 
-\makeatletter
 \providecommand{\pandocbounded}[1]{#1}
-\makeatother
+
+% The commands that Pandoc writes into the body (templates/writer-support.latex)
+$writer-support.latex()$
 
 $header-includes$
 

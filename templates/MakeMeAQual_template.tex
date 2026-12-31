@@ -23,9 +23,12 @@
 %\newtheorem{theorem}{Theorem}[section]
 \newcommand{\qty}[1]{\left( {#1} \right)}
  
-% Pandoc-specific fixes
-\providecommand{\tightlist}{%
-  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+% The commands that Pandoc writes into the body (templates/writer-support.latex)
+$writer-support.latex()$
+
+$for(header-includes)$
+$header-includes$
+$endfor$
 
 \begin{document}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

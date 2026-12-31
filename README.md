@@ -481,7 +481,10 @@ The LaTeX stage searches the calling project directory for relative inputs, incl
 `pandoc_problem_template.tex`, `beamer_template.latex`, HTML templates
 (`pandoc_HTML.template`, `pandoc_preview_template.html`, `research_draft.html`,
 reveal.js and impress.js), `standalone-tikz.tex` (figures),
-`qtikz-template.pgs`; `metadata/` holds default YAML metadata, `css/` the
+`qtikz-template.pgs`, `writer-support.latex` (the partial with the commands that
+Pandoc writes into the body of a LaTeX document: each LaTeX template that prints
+`$body$` calls it, except the two beamer templates, which hold Pandoc's own);
+`metadata/` holds default YAML metadata, `css/` the
 stylesheets and the generated MathJax macros.
 
 **Filters** (`filters/`):

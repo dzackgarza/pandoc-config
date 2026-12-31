@@ -45,9 +45,8 @@ $for(bibliography)$
 \addbibresource{$bibliography$}
 $endfor$
 
-$if(highlighting-macros)$
-$highlighting-macros$
-$endif$
+% The commands that Pandoc writes into the body (templates/writer-support.latex)
+$writer-support.latex()$
 
 $for(header-includes)$
 $header-includes$

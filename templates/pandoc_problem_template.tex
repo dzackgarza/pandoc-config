@@ -56,19 +56,17 @@ $else$
 $endif$
 
 
-$if(csl-refs)$
-\newlength{\cslhangindent}
-\setlength{\cslhangindent}{1.5em}
-\newenvironment{cslreferences}%
-  {$if(csl-hanging-indent)$\setlength{\parindent}{0pt}%
-  \everypar{\setlength{\hangindent}{\cslhangindent}}\ignorespaces$endif$}%
-  {\par}
-$endif$
-
 $if(hidesolutions)$
 \RenewEnviron{solution}{}% or \RenewEnviron{solution*}{\par}
 $endif$
 
+
+% The commands that Pandoc writes into the body (templates/writer-support.latex)
+$writer-support.latex()$
+
+$for(header-includes)$
+$header-includes$
+$endfor$
 
 \begin{document}
 
