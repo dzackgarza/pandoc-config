@@ -49,6 +49,12 @@ cat > refs.bib <<'EOF'
   year = {1986},
   pages = {1--39}
 }
+
+@misc{The25,
+  title = {The {Stacks Project}},
+  author = {{The Stacks project authors}},
+  year = {2025}
+}
 EOF
 
 cat > note.md <<'EOF'
@@ -57,7 +63,7 @@ title: "A Note On Points"
 ---
 
 
-The set $\theset{x \in X \st x^2 = 1}$ is finite, following [@FS86].
+The set $\theset{x \in X \st x^2 = 1}$ is finite, following [@FS86] and [@stacks-04WM].
 
 \begin{tikzcd}
 A \arrow[r, "f"] & B
@@ -82,6 +88,7 @@ check "a display with & is an align* environment" \
   bash -c "command tr '\n' ' ' < note.html | grep -qE 'class=\"math display\">[[:space:]]*\\\\begin\{align\*\}[[:space:]]*A &amp;\\\\to B'"
 check "the figure is an inline SVG" bash -c "grep -A2 'class=\"tikzcd' note.html | grep -q '<svg'"
 check "the citation is resolved" grep -q 'Friedman' note.html
+check "a citation form links to its tag" grep -q 'href="https://stacks.math.columbia.edu/tag/04WM"' note.html
 check "no temporary output is left beside the target" bash -c "! ls -A | grep -q '^\.note\.html\.'"
 
 cp note.html previous.html

@@ -241,6 +241,7 @@ compile-html input_file output_file bib_source=PROJECT_BIB_SOURCE:
       --from=markdown+tex_math_single_backslash+wikilinks_title_after_pipe \
       --lua-filter="{{source_directory()}}/filters/wikilinks.lua" \
       --lua-filter="{{source_directory()}}/filters/include.lua" \
+      --lua-filter="{{source_directory()}}/filters/citation-forms.lua" \
       "${CROSSREF_ARGS[@]}" \
       --lua-filter="{{source_directory()}}/filters/convert_amsthm_envs.lua" \
       --lua-filter="{{source_directory()}}/filters/tikzcd.lua" \
@@ -308,6 +309,7 @@ _compile-pandoc-tex crossref_mode template bib_source build_dir +input_files:
       --from=markdown+tex_math_single_backslash+wikilinks_title_after_pipe \
       --lua-filter="{{source_directory()}}/filters/wikilinks.lua" \
       --lua-filter="{{source_directory()}}/filters/include.lua" \
+      --lua-filter="{{source_directory()}}/filters/citation-forms.lua" \
       "${CROSSREF_ARGS[@]}" \
       --lua-filter="{{source_directory()}}/filters/convert_amsthm_envs.lua" \
       --lua-filter="{{source_directory()}}/filters/select_images.lua" \

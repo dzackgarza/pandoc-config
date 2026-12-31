@@ -492,6 +492,7 @@ stylesheets and the generated MathJax macros.
 | `convert_amsthm_envs.lua` | fenced divs (`::: {.Theorem}`) to theorem environments |
 | `lamport_proof.lua` | structured (Lamport) proofs in markdown |
 | `include.lua` | include other markdown files |
+| `citation-forms.lua` | an authored citation form of `citation-forms.json` (`@stacks-04WM`) cites its work, with a link to the item; `compile-pandoc` and `compile-html` run it |
 | `run_code.lua` | run fenced code blocks at build time and embed the output (RUN_CODE.md) |
 | `sagemath-pandoc-filter` | evaluate Sage code blocks |
 | `convert_math_delimiters.lua`, `normalize_displaymath.lua`, `align-math.lua` | math delimiters and display-math layout |

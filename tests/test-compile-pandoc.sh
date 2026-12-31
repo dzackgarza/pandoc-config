@@ -36,6 +36,12 @@ cat > refs.bib <<'EOF'
   year = {1986},
   pages = {1--39}
 }
+
+@misc{The25,
+  title = {The {Stacks Project}},
+  author = {{The Stacks project authors}},
+  year = {2025}
+}
 EOF
 
 cat > references.md <<'EOF'
@@ -47,7 +53,7 @@ cat > references.md <<'EOF'
 
 $$ x = 1 $$ {#eq:one}
 
-See @tbl:ranks and @eq:one, following [@FS86].
+See @tbl:ranks and @eq:one, following [@FS86] and [@stacks-04WM].
 EOF
 
 echo "[1/5] cross-references and citations resolve"
@@ -55,6 +61,8 @@ check "export succeeds" compile "$SCRATCH/refs.bib" references.md resolved
 check "table reference is numbered" \
   bash -c "pdftotext resolved-*.pdf - | grep -q 'See tbl. 1 and eq. (1)'"
 check "citation is resolved" bash -c "pdftotext resolved-*.pdf - | grep -q 'FS86'"
+check "a citation form cites its work and names the tag" \
+  bash -c "pdftotext resolved-*.pdf - | grep -q 'The25.*Tag 04WM'"
 
 echo "[2/5] an unknown citation key fails the export"
 printf 'See [@NoSuchKey2099].\n' > unknown.md
