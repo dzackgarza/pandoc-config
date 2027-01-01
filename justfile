@@ -20,6 +20,10 @@ PANDOC_WRITER := env_var_or_default("PANDOC_WRITER", "latex")
 
 TOP_LEVEL_DIVISION := env_var_or_default("PANDOC_TOP_LEVEL_DIVISION", "")
 
+# Pandoc defaults files of the caller, separated by ":". Their filters run
+# before those of the recipe.
+CALLER_DEFAULTS := env_var_or_default("PANDOC_DEFAULTS", "")
+
 export PANDOC_DIR := home_dir() / ".pandoc"
 export TEXINPUTS := ".:" + home_dir() + "/.pandoc/styles//:" + home_dir() + "/.pandoc/macros//:" + home_dir() + "/.pandoc/config//:" + home_dir() + "/.pandoc:" + home_dir() + "/.pandoc/figures:" + env_var_or_default("TEXINPUTS", "")
 
@@ -236,6 +240,8 @@ compile-html input_file output_file bib_source=PROJECT_BIB_SOURCE:
     fi
     BIB_ARGS+=(--bibliography="$bib")
   done
+  DEFAULTS_FILES=()
+  IFS=':' read -r -a DEFAULTS_FILES <<< "{{CALLER_DEFAULTS}}"
 
   STAGED="$(mktemp -p "$OUTPUT_DIR" ".$(basename "$OUTPUT").XXXXXX")"
   LOG="$(mktemp -t compile-html-log-XXXXXX)"
@@ -244,6 +250,7 @@ compile-html input_file output_file bib_source=PROJECT_BIB_SOURCE:
   STATUS=0
   pandoc "$INPUT" \
       --from=markdown+tex_math_single_backslash+wikilinks_title_after_pipe \
+      "${DEFAULTS_FILES[@]/#/--defaults=}" \
       --lua-filter="{{source_directory()}}/filters/wikilinks.lua" \
       --lua-filter="{{source_directory()}}/filters/include.lua" \
       --lua-filter="{{source_directory()}}/filters/citation-forms.lua" \
@@ -254,6 +261,7 @@ compile-html input_file output_file bib_source=PROJECT_BIB_SOURCE:
       --lua-filter="{{source_directory()}}/filters/tikzcd.lua" \
       --lua-filter="{{source_directory()}}/filters/strip_unanswered_questions_tag.lua" \
       --lua-filter="{{source_directory()}}/filters/convert_math_delimiters.lua" \
+      --lua-filter="{{source_directory()}}/filters/citation-labels.lua" \
       --citeproc \
       --csl="{{source_directory()}}/csl/alpha-preview.csl" \
       "${BIB_ARGS[@]}" \
@@ -310,6 +318,8 @@ _compile-pandoc-tex crossref_mode template bib_source build_dir +input_files:
     fi
     BIB_ARGS+=(--bibliography="$bib")
   done
+  DEFAULTS_FILES=()
+  IFS=':' read -r -a DEFAULTS_FILES <<< "{{CALLER_DEFAULTS}}"
 
   DIVISION="{{TOP_LEVEL_DIVISION}}"
   if [ -z "$DIVISION" ]; then
@@ -321,6 +331,7 @@ _compile-pandoc-tex crossref_mode template bib_source build_dir +input_files:
   pandoc "${@:5}" \
       --to="{{PANDOC_WRITER}}" \
       --from=markdown+tex_math_single_backslash+wikilinks_title_after_pipe \
+      "${DEFAULTS_FILES[@]/#/--defaults=}" \
       --lua-filter="{{source_directory()}}/filters/wikilinks.lua" \
       --lua-filter="{{source_directory()}}/filters/include.lua" \
       --lua-filter="{{source_directory()}}/filters/citation-forms.lua" \

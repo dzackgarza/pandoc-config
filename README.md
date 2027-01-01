@@ -452,7 +452,7 @@ just pandoc::preview notes.md pdf research_draft.tex
 
 | Recipe | Does |
 | --- | --- |
-| `compile-pandoc`, `compile-pandoc-project` | markdown to PDF through a LaTeX template and latexmk; the bibliographies are the files of `PANDOC_BIB_SOURCE` (separated by `:`, empty for none), else `ZOTERO_GLOBAL_BIB`. A citation or reference without a target fails the run, and the PDF stays in the build directory; with `PANDOC_UNDEFINED_REFERENCES=warn` the run names each one and writes the PDF |
+| `compile-pandoc`, `compile-pandoc-project` | markdown to PDF through a LaTeX template and latexmk; the bibliographies are the files of `PANDOC_BIB_SOURCE` (separated by `:`, empty for none), else `ZOTERO_GLOBAL_BIB`. A citation or reference without a target fails the run, and the PDF stays in the build directory; with `PANDOC_UNDEFINED_REFERENCES=warn` the run names each one and writes the PDF. `PANDOC_DEFAULTS` names Pandoc defaults files (separated by `:`) whose filters run before those of the recipe; `compile-html` reads it too |
 | `compile-tex` | a LaTeX project with latexmk and the global bibliography |
 | `compile-html` | a Pandoc note to standalone HTML: the preview template, MathJax 4 with the central macros, TikZ figures as inline SVG, citeproc with the bibliographies of `bib_source` (as for `compile-pandoc`). The output appears only after a build without error: a missing tool, a figure that does not compile and an unknown citation stop the build, and the previous file stays |
 | `preview` | compile a markdown file and recompile on every change (entr), viewing the PDF in zathura |
@@ -497,6 +497,7 @@ stylesheets and the generated MathJax macros.
 | `lamport_proof.lua` | structured (Lamport) proofs in markdown |
 | `include.lua` | include other markdown files |
 | `citation-forms.lua` | an authored citation form of `citation-forms.json` (`@stacks-04WM`) cites its work, with a link to the item; `compile-pandoc` and `compile-html` run it |
+| `citation-labels.lua` | the label of each cited work is the one that biblatex prints in the PDF (`[Bac01]`, `[BBS13a]`); runs immediately before citeproc; `compile-html` runs it |
 | `run_code.lua` | run fenced code blocks at build time and embed the output (RUN_CODE.md) |
 | `sagemath-pandoc-filter` | evaluate Sage code blocks |
 | `convert_math_delimiters.lua`, `normalize_displaymath.lua`, `align-math.lua` | math delimiters and display-math layout |

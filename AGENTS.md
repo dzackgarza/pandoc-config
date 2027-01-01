@@ -155,6 +155,13 @@ reason for a recipe goes in this section.
   the variable it is the `topLevelDivision` of the numbering of the template
   (`filters/authoring.json`): Pandoc can't see the document class inside a
   template, and `\section` in a class with chapters gives `0.1`.
+- **`PANDOC_DEFAULTS`** is a list of Pandoc defaults files, separated by `:`,
+  for the filters and the metadata that a caller adds to `compile-html` and
+  the compile-pandoc family. Their filters run before those of the recipe:
+  `wikilinks.lua` makes links of the wikilinks, so a filter that reads them
+  comes too late after it. The Zettlr editor gives its settings for tags and
+  internal links here. Metadata of a defaults file replaces that of the
+  document. A file that does not exist stops Pandoc.
 - **`DEFAULT_TEMPLATE`** is the one name of the default LaTeX template:
   `compile-pandoc` has it as its default, and `compile-pandoc-project` uses
   it for a template argument of `''` or `-` (its template argument is
@@ -188,7 +195,12 @@ reason for a recipe goes in this section.
 - **`compile-html`** writes a staged file beside its target and renames it
   only after a build without error (see "Note HTML is `compile-html`"
   above). `--citeproc` is after the filters, so `cross-references.lua` takes its
-  references first. `HTML_MATHJAX_URL` pins one release of the MathJax major
+  references first. `citation-labels.lua` is the last filter before it: it
+  labels each cited work, and a filter after it could add a citation without a
+  label. Its rule is that of biblatex, so a change of the label in `styles/` or
+  `templates/` (`\DeclareLabelalphaTemplate`, `maxalphanames`, a sorting other
+  than name, year, title) changes the filter too, and the editor's copy of the
+  rule (Zettlr, `alphabetic-labels.ts`). `HTML_MATHJAX_URL` pins one release of the MathJax major
   version that `templates/pandoc_preview_template.html` configures.
 - **`preview`** builds in a temporary folder. `compile-pandoc` copies the
   dated PDF to the invocation directory; `preview` moves it to that folder

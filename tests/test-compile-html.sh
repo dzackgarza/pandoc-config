@@ -77,7 +77,7 @@ C &\to D
 \]
 EOF
 
-echo "[1/6] a note becomes standalone HTML"
+echo "[1/8] a note becomes standalone HTML"
 check "build succeeds" bash -c "compile_html note.md note.html refs.bib > build.log 2>&1"
 check "the output is an HTML document" bash -c "head -c 200 note.html | grep -qi '<!DOCTYPE html>'"
 check "the output holds the text of the note" grep -q 'is finite' note.html
@@ -95,17 +95,17 @@ check "no temporary output is left beside the target" bash -c "! ls -A | grep -q
 
 cp note.html previous.html
 
-echo "[2/6] a missing pdf2svg stops the build before it writes"
+echo "[2/8] a missing pdf2svg stops the build before it writes"
 check "build fails" bash -c "! PATH='$(path_without pdf2svg)' compile_html note.md note.html refs.bib > nosvg.log 2>&1"
 check "the failure names the tool" grep -q 'pdf2svg' nosvg.log
 check "the previous HTML is unchanged" cmp -s previous.html note.html
 
-echo "[3/6] a missing pandoc-crossref stops the build before it writes"
+echo "[3/8] a missing pandoc-crossref stops the build before it writes"
 check "build fails" bash -c "! PATH='$(path_without pandoc-crossref)' compile_html note.md note.html refs.bib > nocrossref.log 2>&1"
 check "the failure names the tool" grep -q 'pandoc-crossref' nocrossref.log
 check "the previous HTML is unchanged" cmp -s previous.html note.html
 
-echo "[4/6] a figure that does not compile fails the build"
+echo "[4/8] a figure that does not compile fails the build"
 cat > broken.md <<'EOF'
 
 \begin{tikzcd}
@@ -117,7 +117,7 @@ check "the failure names the figure error" grep -q 'nosuchcommandanywhere' broke
 check "the previous HTML is unchanged" cmp -s previous.html note.html
 check "no temporary output is left beside the target" bash -c "! ls -A | grep -q '^\.note\.html\.'"
 
-echo "[5/6] a figure whose imported part does not compile fails the build"
+echo "[5/8] a figure whose imported part does not compile fails the build"
 mkdir -p figures
 printf '%s\n' '\begin{picture}(1,1)\put(0,0){$\nosuchcommandinimport$}\end{picture}' > figures/part.pdf_tex
 cat > imported.md <<'EOF'
@@ -131,11 +131,48 @@ check "build fails" bash -c "! compile_html imported.md note.html '' > imported.
 check "the failure names the figure error" grep -q 'nosuchcommandinimport' imported.log
 check "the previous HTML is unchanged" cmp -s previous.html note.html
 
-echo "[6/6] an unknown citation fails the build"
+echo "[6/8] an unknown citation fails the build"
 printf '# Points\n\nSee [@NoSuchKey2099].\n' > unknown.md
 check "build fails" bash -c "! compile_html unknown.md note.html refs.bib > unknown.log 2>&1"
 check "the failure names the key" grep -q 'NoSuchKey2099' unknown.log
 check "the previous HTML is unchanged" cmp -s previous.html note.html
+
+echo "[7/8] a citation has the label that biblatex prints in the PDF"
+# The bibliography has each case of the rule (names, prefixes, years, labels of
+# the entry, a and b), and the table has the labels that biber gives to it.
+cat > labels.lua <<'EOF'
+function Pandoc(doc)
+  local labels = {}
+  for _, work in ipairs(doc.meta.references) do
+    labels[pandoc.utils.stringify(work.id)] = pandoc.utils.stringify(work["citation-label"])
+  end
+  io.stdout:write(pandoc.json.encode(labels))
+  os.exit(0)
+end
+EOF
+printf -- '---\nnocite: "@*"\n---\n' | pandoc --from=markdown --to=plain \
+  --bibliography="$REPO/tests/fixtures/citation-labels.bib" \
+  --lua-filter="$REPO/filters/citation-labels.lua" --lua-filter=labels.lua > labels.json
+check "each label is the label of biber" \
+  bash -c "diff <(jq -S . labels.json) <(jq -S . '$REPO/tests/fixtures/citation-labels.json')"
+check "the note prints it" grep -qF '[FS86, §5' <(command tr '\n' ' ' < previous.html | sed 's/<[^>]*>//g')
+check "the metadata of a document stays as it was" bash -c "
+  diff <(pandoc note.md -s -t markdown --bibliography=refs.bib --citeproc) \
+    <(pandoc note.md -s -t markdown --bibliography=refs.bib --lua-filter='$REPO/filters/citation-labels.lua' \
+      --citeproc --lua-filter='$REPO/filters/citation-labels.lua')"
+
+echo "[8/8] the filters of PANDOC_DEFAULTS run before those of the recipe"
+cat > unlink.lua <<'EOF'
+function Link(link)
+  return link.title == "wikilink" and link.content or nil
+end
+EOF
+printf 'filters:\n- %s\n' "$SCRATCH/unlink.lua" > caller.yml
+printf 'See [[Another note]].\n' > link.md
+check "build succeeds" bash -c "PANDOC_DEFAULTS='$SCRATCH/caller.yml' compile_html link.md link.html '' > link.log 2>&1"
+check "the filter reads the wikilinks" bash -c "grep -q 'Another note' link.html && ! grep -q 'href=\"Another' link.html"
+check "a missing defaults file fails the build" \
+  bash -c "! PANDOC_DEFAULTS='$SCRATCH/none.yml' compile_html link.md link.html '' > none.log 2>&1 && grep -q 'none.yml' none.log"
 
 if [ "$FAILURES" -ne 0 ]; then
   echo "❌ $FAILURES check(s) failed"
