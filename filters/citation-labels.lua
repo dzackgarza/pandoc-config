@@ -142,7 +142,9 @@ end
 local function year_of(work)
   local issued = work.issued
   local start = issued and issued["date-parts"] and issued["date-parts"][1]
-  return source_field(work.id, "year") or start and start[1] and tostring(start[1]) or ""
+  -- The year 0 is the open start of a range: biblatex prints no year for it.
+  local year = start and start[1] and tonumber(start[1]) ~= 0 and tostring(start[1])
+  return source_field(work.id, "year") or year or ""
 end
 
 -- The names that stand for a work, and whether `+` stands for more of them.
