@@ -15,7 +15,10 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from bs4 import BeautifulSoup
@@ -448,61 +451,131 @@ def test_document_macros() -> None:
         fail("a command defined after the figure is unknown in it, as in TeX", cp.stderr[-600:])
 
 
-def figure_job(source: Path, env: dict[str, str]) -> subprocess.CompletedProcess:
-    """Give a figure job its Markdown after TeX has read the template."""
+@contextmanager
+def loaded_template(work: str, env: dict[str, str]) -> Iterator[tuple[subprocess.Popen, dict[str, str]]]:
+    """A TeX that has read the template, and the environment of its figure jobs."""
+    with tempfile.TemporaryDirectory(dir=work) as folder:
+        server = subprocess.Popen(
+            ["pandoc", "lua", str(FILTER)],
+            stdin=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env={**env, "TIKZ_TEX_SERVE": "1", "TIKZ_TEX_FOLDER": folder},
+        )
+        assert server.stderr is not None
+        assert server.stderr.readline() == "[tikzcd-template-loaded]\n"
+        yield server, {**env, "TIKZ_TEX_FOLDER": folder}
+        server.communicate()
+
+
+def figure_job(source: Path, env: dict[str, str]) -> subprocess.Popen:
+    """Start the job of one figure."""
     job = subprocess.Popen(
         ["pandoc", "lua", str(FILTER)],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
-        env={**env, "TIKZ_PRELOAD": "1"},
+        env=env,
     )
-    assert job.stderr is not None
-    loaded = job.stderr.readline()
-    stdout, stderr = job.communicate(source.read_text())
-    return subprocess.CompletedProcess(job.args, job.returncode, stdout, loaded + stderr)
+    assert job.stdin is not None
+    job.stdin.write(source.read_text())
+    job.stdin.close()
+    job.stdin = None
+    return job
+
+
+def figure_errors(stderr: str) -> list[str]:
+    return [line for line in stderr.splitlines() if line.startswith("[tikzcd-figure-error]")]
+
+
+def tex_processes(name: str) -> list[int]:
+    """The processes of TeX that were started with a path that holds `name`."""
+    found = subprocess.run(["pgrep", "-f", f"lualatex.*{name}"], capture_output=True, text=True)
+    return [int(pid) for pid in found.stdout.split()]
 
 
 def test_figure_job() -> None:
-    """A job that has the template loaded draws what the filter draws."""
+    """Jobs that share one TeX draw what the filter draws."""
     with tempfile.TemporaryDirectory(prefix="tikz job ") as work:
         source = Path(work) / "input.md"
-        source.write_text(
-            "\\DeclareMathOperator{\\figop}{Op}\n\n\\newcommand{\\figname}[1]{\\figop(#1)}\n\n"
-            "\\begin{tikzcd}\n\\figname{X} \\ar[r] & Y\n\\end{tikzcd}\n"
-        )
-
-        def env(cache: str) -> dict[str, str]:
-            return {**os.environ, "SVG_DIR": f"{work}/{cache}", "PANDOC_DOC_PATH": str(source)}
-
-        filtered = pandoc_transform(source, "html", env("filter"))
-        job = figure_job(source, env("job"))
-        if (
-            job.stderr.startswith("[tikzcd-template-loaded]")
-            and "<svg" in job.stdout
-            and job.stdout == filtered.stdout
+        env = {**os.environ, "PANDOC_DOC_PATH": str(source)}
+        sources = []
+        for index, body in enumerate(
+            [
+                "\\figname{X} \\ar[r] & Y",
+                # The commands of one figure are not there in another one.
+                "\\gdef\\figname#1{Z} \\figname{X} \\ar[r] & \\label{one} Y",
+                "\\figname{X} \\ar[d] \\\\ \\label{one} Z",
+                "X & \\figunknown",
+            ]
         ):
-            check("the figure job writes the HTML of the filter")
+            sources.append(Path(work) / f"{index}.md")
+            sources[-1].write_text(
+                "\\DeclareMathOperator{\\figop}{Op}\n\n\\newcommand{\\figname}[1]{\\figop(#1)}\n\n"
+                f"\\begin{{tikzcd}}\n{body}\n\\end{{tikzcd}}\n"
+            )
+        filtered = [
+            pandoc_transform(one, "html", {**env, "SVG_DIR": f"{work}/filter"}) for one in sources
+        ]
+        with loaded_template(work, {**env, "SVG_DIR": f"{work}/job"}) as (_, shared):
+            jobs = [figure_job(one, shared) for one in sources]
+            results = [job.communicate() for job in jobs]
+            if all("<svg" in out and out == run.stdout for (out, _), run in zip(results[:3], filtered)):
+                check("figure jobs that share one TeX write the HTML of the filter")
+            else:
+                fail(
+                    "figure jobs that share one TeX write the HTML of the filter",
+                    "".join(err for _, err in results)[-600:],
+                )
+            found = figure_errors(results[3][1])
+            if found and found == figure_errors(filtered[3].stderr):
+                check("a figure job names the errors of the filter, with their lines")
+            else:
+                fail("a figure job names the errors of the filter, with their lines", str(found))
+
+        if tex_processes(Path(work).name) == []:
+            check("the TeX with the template ends with its input")
         else:
-            fail("the figure job writes the HTML of the filter", job.stderr[-600:])
+            fail("the TeX with the template ends with its input")
 
-        stored = figure_job(source, {**env("job"), "TIKZ_CACHE_ONLY": "1"})
-        if stored.returncode == 0 and stored.stdout == job.stdout:
-            check("a figure job with a stored figure ends the TeX that waits")
-        else:
-            fail("a figure job with a stored figure ends the TeX that waits", stored.stderr[-600:])
 
-        source.write_text("\\begin{tikzcd}\nX & \\figunknown\n\\end{tikzcd}\n")
+def test_stopped_figure_job() -> None:
+    """A stopped job leaves no TeX behind, and a job outlives the template."""
+    with tempfile.TemporaryDirectory(prefix="tikz stop ") as work:
+        source = Path(work) / "input.md"
+        source.write_text(
+            f"\\begin{{tikzcd}}\n\\directlua{{while not lfs.attributes('{work}/go') do end}}A\n\\end{{tikzcd}}\n"
+        )
+        name = Path(work).name
+        env = {**os.environ, "SVG_DIR": work, "PANDOC_DOC_PATH": str(source)}
 
-        def errors(run: subprocess.CompletedProcess) -> list[str]:
-            return [x for x in run.stderr.splitlines() if x.startswith("[tikzcd-figure-error]")]
+        def wait_for(number: int) -> bool:
+            end = time.monotonic() + 20
+            while len(tex_processes(name)) != number and time.monotonic() < end:
+                time.sleep(0.02)
+            return len(tex_processes(name)) == number
 
-        found = errors(figure_job(source, env("job")))
-        if found and found == errors(pandoc_transform(source, "html", env("filter"))):
-            check("the figure job names the errors of the filter, with their lines")
-        else:
-            fail("the figure job names the errors of the filter, with their lines", str(found))
+        with loaded_template(work, env) as (server, shared):
+            alone = len(tex_processes(name))
+            job = figure_job(source, shared)
+            began = wait_for(alone + 2)
+            job.kill()
+            job.communicate()
+            if began and wait_for(alone):
+                check("the TeX of a stopped figure job ends")
+            else:
+                fail("the TeX of a stopped figure job ends", str(tex_processes(name)))
+
+            job = figure_job(source, shared)
+            began = wait_for(alone + 2)
+            server.kill()
+            (Path(work) / "go").touch()
+            stdout, stderr = job.communicate()
+            if began and "<svg" in stdout and wait_for(0):
+                check("a figure job goes on when the TeX with the template is stopped")
+            else:
+                fail("a figure job goes on when the TeX with the template is stopped", stderr[-600:])
 
 
 def test_bad_tikz_crashes() -> None:
@@ -577,6 +650,7 @@ def main() -> None:
             "figure job",
             [
                 test_figure_job,
+                test_stopped_figure_job,
             ],
         ),
         (

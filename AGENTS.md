@@ -383,32 +383,45 @@ The filter loads no other Lua file of this repository.
   tree owns a preamble. The figure body goes in at the `<>` marker (the QTikz
   convention) after Pandoc applies the template, so a `$` in the figure
   never reaches the template engine.
-- **How TeX reads the template.** lualatex gets `tikz.tex`: the template up
-  to the marker, a `\read` from the terminal, and an `\input` of
-  `figure.tex`, which holds the definitions of the document, the figure and
-  the rest of the template. So TeX can have the whole preamble loaded before
-  there is a figure, which takes nearly all the time of a small one. This is
-  the method of
-  [tex-fast-recompile](https://github.com/user202729/tex-fast-recompile)
-  (`fastrecompile.sty`). A dumped format (`mylatexformat`, as LaTeX Workshop
-  and Org use it) cannot hold this preamble: a format has no Lua state, and
-  the OpenType fonts, graph drawing and `dzg-poset.lua` are Lua. Every figure
-  takes this one way. The count of lines before the figure in `figure.tex`
-  maps a TeX `l.NN` line to the line of the figure body.
+- **How TeX reads the template.** One lualatex reads the template once, up to
+  the marker, and then makes each figure in a copy of itself (`fork`). To load
+  the preamble takes nearly all the time of a small figure, and it happens
+  once for a document instead of once for each figure.
+  [TeXpresso](https://github.com/let-def/texpresso) keeps TeX processes at
+  places of a document the same way, and Chromium starts its renderers so (the
+  zygote). `tikz.tex` holds the template up to the marker and then runs
+  `serve.lua` (`SERVE_FIGURES`), which waits for lines in the pipe `requests`.
+  A line is the folder of one figure. The copy moves its open files there and
+  goes on with `figure.tex` of that folder, which holds the definitions of the
+  document, the figure and the rest of the template. So a figure sees the
+  template only, never another figure, and several can run at once. The count
+  of lines before the figure in `figure.tex` maps a TeX `l.NN` line to the
+  line of the figure body.
+
+  Two other ways do not fit. A dumped format (`mylatexformat`, as LaTeX
+  Workshop and Org use it) cannot hold this preamble: a format has no Lua
+  state, and the OpenType fonts, graph drawing and `dzg-poset.lua` are Lua.
+  One document with all figures as its pages (preview-latex, `externalize`)
+  gives the first figure only with the last one, one figure with an error can
+  end all, and the definitions of one figure reach the next ones.
 - **The figure job.** `pandoc lua filters/tikzcd.lua`, with the variables of
   the filter, compiles the figures of the Markdown on its standard input and
   writes their HTML, the same as `pandoc -f markdown -t html --lua-filter`.
-  With `TIKZ_PRELOAD=1` it starts lualatex at once, before it reads the
-  input, and writes `[tikzcd-template-loaded]` to stderr when TeX waits for
-  the figure (or ended, in a template with an error). The first figure of the
-  input gets that lualatex. The one who starts the job ends it when a file of
-  the template changes: a TeX that waits has read the old ones.
+  Several jobs can share one loaded template. With `TIKZ_TEX_SERVE=1` the same
+  command makes no figure: it starts the lualatex above in the folder
+  `TIKZ_TEX_FOLDER`, writes `[tikzcd-template-loaded]` to stderr when the
+  template is loaded, and ends with its standard input. A job with that
+  `TIKZ_TEX_FOLDER` asks this lualatex for its figures, and starts its own one
+  when that one is gone. The one who starts the shared lualatex ends it when a
+  file of the template changes, because it has read the old one. A job that is
+  stopped takes the copy for its figure with it: the copy watches the pipe
+  `done`, which the job reads.
 - **The commands of the document.** A document defines commands
   (`\newcommand`, `\DeclareMathOperator`, `\def`, ...) in raw TeX, and its
   formulas use them, because Pandoc expands them there (`latex_macros`).
   Pandoc does not expand them in a figure: a `tikzcd` environment, a code
   block and an `\input` file reach the filter as written, and each figure is
-  a TeX job of its own. The filter therefore reads the blocks in the order of
+  made in a TeX of its own. The filter therefore reads the blocks in the order of
   the document (`traverse = "topdown"`), collects the definitions, and puts
   the ones that the figure uses, also through another command, before the
   figure. The commands that LaTeX allows only in a preamble
@@ -440,7 +453,8 @@ The filter loads no other Lua file of this repository.
   good SVG that the editor shows.
 - **The processes.** lualatex (`--shell-escape`, with `TEXINPUTS` the
   folder of the document, `FIGURE_STYLES_DIR//` and `FIGURES_SOURCE_DIR//`)
-  runs through `io.popen`, because it needs a line of input after its start;
+  runs through `io.popen`, because its output tells when the template is
+  loaded, and its end tells TeX that no one needs it any longer;
   each path in that command is quoted. pdf2svg, and lualatex for a full
   document, run through `pandoc.system.command`, with no shell. So a path
   with a space is one argument (`test_cache_only` in `tests/test-tikz-filter.py`). Their output is
