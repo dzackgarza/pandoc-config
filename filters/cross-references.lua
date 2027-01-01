@@ -144,6 +144,11 @@ function Counters:theorem(class)
   return self:step(own and class or "theorem", rules.within)
 end
 
+-- Only the rows, figures and tables of an environment are counted.
+local function counts(tex)
+  return tex:find("\\begin", 1, true) ~= nil
+end
+
 ---------------------------------------------------------------------------
 -- Raw TeX
 ---------------------------------------------------------------------------
@@ -228,6 +233,104 @@ local function number_raw_tex(text, counters, labelled)
 end
 
 ---------------------------------------------------------------------------
+-- Paragraphs with nothing to number
+---------------------------------------------------------------------------
+
+-- Most of a document is paragraphs in which nothing is counted, labelled or
+-- referred to. Each pass of this filter walks the whole document, and
+-- pandoc-crossref is a program that gets it as JSON and answers it as JSON.
+-- So a mark with a number goes through them in place of each such paragraph,
+-- and their time follows what there is to number.
+local ASIDE = "cross-references-aside"
+
+-- Answers the blocks with the marks, and the paragraphs by their number.
+local function set_aside(blocks)
+  local count, current, after_code = 0, 0, false
+  local stays = {}
+  local function paragraph()
+    count = count + 1
+    current = count
+    stays[current] = after_code
+    after_code = false
+  end
+  local function stay()
+    stays[current] = true
+  end
+  local function whole()
+    return nil, false
+  end
+  -- A figure, table or code block that is a div has its caption in it.
+  local function float(el)
+    if el.identifier:match "^%l+:." and not language.numbers_theorem(el.classes[1] or "") then
+      return nil, false
+    end
+  end
+  blocks:walk {
+    traverse = "topdown",
+    Para = paragraph, Plain = paragraph,
+    Header = whole, Figure = whole, Table = whole, Div = float,
+    -- pandoc-crossref takes the caption of a code block from the paragraph
+    -- before or after it.
+    CodeBlock = function()
+      stay()
+      after_code = true
+    end,
+    Cite = stay, Span = stay, Image = stay,
+    -- A formula can have its label after it, and pandoc-crossref numbers each
+    -- one with `autoEqnLabels`.
+    Math = function(el)
+      if el.mathtype == "DisplayMath" then
+        stay()
+      end
+    end,
+    RawInline = function(el)
+      if counts(el.text) then
+        stay()
+      end
+    end,
+    -- The paragraphs of a note stand inside another one.
+    Note = function()
+      stay()
+      return nil, false
+    end,
+  }
+
+  local paragraphs, at = {}, 0
+  local function aside(el)
+    at = at + 1
+    if not stays[at] then
+      paragraphs[at] = el
+      return pandoc.Plain {pandoc.RawInline(ASIDE, tostring(at))}, false
+    end
+    return nil, false
+  end
+  return blocks:walk {
+    traverse = "topdown",
+    Para = aside, Plain = aside,
+    Header = whole, Figure = whole, Table = whole, Div = float,
+  }, paragraphs
+end
+
+local function put_back(blocks, paragraphs)
+  return blocks:walk {
+    Plain = function(el)
+      local content = el.content
+      local mark = content[#content]
+      if mark and mark.t == "RawInline" and mark.format == ASIDE then
+        local own = paragraphs[tonumber(mark.text)]
+        -- A theorem has its head before its first paragraph.
+        if #content > 1 then
+          content:remove()
+          content:extend(own.content)
+          own.content = content
+        end
+        return own
+      end
+    end,
+  }
+end
+
+---------------------------------------------------------------------------
 -- The document
 ---------------------------------------------------------------------------
 
@@ -273,6 +376,19 @@ local function attributes_at(inlines, at, kind)
 end
 
 -- Sets the number of each element, in the order of the document.
+local function labels_formula(inlines)
+  local formula = false
+  for _, el in ipairs(inlines) do
+    local name = el.t
+    if formula and name == "Str" and el.text:find("{#eq:", 1, true) == 1 then
+      return true
+    elseif name ~= "Space" and name ~= "SoftBreak" then
+      formula = name == "Math" and el.mathtype == "DisplayMath"
+    end
+  end
+  return false
+end
+
 local function numbered(doc, counters)
   local anonymous = 0
   -- pandoc-crossref writes the caption of a labelled element only.
@@ -307,6 +423,9 @@ local function numbered(doc, counters)
   -- references.
   local function raw(text)
     local anchors = pandoc.Inlines {}
+    if not counts(text) then
+      return text, anchors
+    end
     text = number_raw_tex(text, counters, function(id, number, count, scope)
       if id:match "^eq:." then
         rows[id] = true
@@ -389,6 +508,9 @@ local function numbered(doc, counters)
       end
     end,
     Inlines = function(inlines)
+      if not labels_formula(inlines) then
+        return nil
+      end
       local out = pandoc.Inlines {}
       local i = 1
       while i <= #inlines do
@@ -662,7 +784,7 @@ local function finished(doc)
   }
 end
 
-function Pandoc(doc)
+local function cross_referenced(doc)
   -- The recipes set it for PANDOC_CROSSREF=no-crossref: only theorems are
   -- numbered and referred to, and each other label is left as it is written.
   local crossref = stringify(doc.meta.crossref == nil and "true" or tostring(doc.meta.crossref)) ~= "false"
@@ -717,5 +839,13 @@ function Pandoc(doc)
   for key in pairs(own) do
     doc.meta[key] = nil
   end
+  return doc
+end
+
+function Pandoc(doc)
+  local paragraphs
+  doc.blocks, paragraphs = set_aside(doc.blocks)
+  doc = cross_referenced(doc)
+  doc.blocks = put_back(doc.blocks, paragraphs)
   return doc
 end

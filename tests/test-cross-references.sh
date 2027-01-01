@@ -60,6 +60,50 @@ else
   FAILURES=$((FAILURES + 1))
 fi
 
+# The paragraphs with nothing to number do not go through pandoc-crossref. The
+# ones that it reads do: the caption beside a code block, a labelled formula
+# after a note, and the text that the head of a theorem comes before.
+EDGES="$(pandoc --to=plain --wrap=none --lua-filter="$REPO/filters/cross-references.lua" <<'MD' | tr '\302\240' ' ' | tr -s ' '
+---
+codeBlockCaptions: true
+---
+
+Listing: Before
+
+```{#lst:before}
+one
+```
+
+Text between.
+
+```
+two
+```
+
+: After {#lst:after}
+
+Text^[A note.] and $$a$$ {#eq:late} a formula.
+
+::: {.theorem #thm:text title="Title"}
+Text alone.
+:::
+
+See @lst:before, @eq:late and @thm:text.
+MD
+)"
+EDGES_MISSING=0
+for line in "Listing 1: Before" "Listing 2: After" "Text between." "Theorem 0.1 (Title). Text alone." \
+  "See lst. 1, eq. (1) and theorem 0.1."; do
+  grep -qF -- "$line" <<<"$EDGES" || { echo "     no line: $line"; EDGES_MISSING=1; }
+done
+if [ "$EDGES_MISSING" -eq 0 ]; then
+  echo "  ✅ each paragraph that pandoc-crossref reads goes through it"
+else
+  echo "  ❌ a paragraph that pandoc-crossref reads did not go through it:"
+  echo "$EDGES"
+  FAILURES=$((FAILURES + 1))
+fi
+
 if [ "$FAILURES" -gt 0 ]; then
   echo "❌ $FAILURES check(s) failed"
   exit 1

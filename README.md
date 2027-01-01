@@ -533,6 +533,11 @@ An editor that exports a part of a document gives the filter what the document
 has counted before the part: the metadata field `numbering-context`, whose JSON
 is described at the top of the filter.
 
+A paragraph with nothing to count, label or refer to does not go through the
+passes of the filter, and not through pandoc-crossref, which gets a document
+as JSON and answers it as JSON: a mark with a number stands for it
+(`set_aside`). So the time follows what there is to number, not the text.
+
 The filter runs pandoc-crossref for the captions and the formula numbers. It
 does not use the references of pandoc-crossref: in TeX they drop the authored
 text of `[see @fig:a, left]`, and they know no theorem. It is before
