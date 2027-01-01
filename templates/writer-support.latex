@@ -112,6 +112,17 @@ $if(csl-refs)$
 \newcommand{\CSLRightInline}[1]{\parbox[t]{\linewidth - \csllabelwidth}{\strut#1\strut}}
 \newcommand{\CSLIndent}[1]{\hspace{\cslhangindent}#1}
 $endif$
+% Pandoc writes the line in the contents of an unnumbered heading itself, and
+% none for an unlisted one. The article class of the AMS lists each starred
+% heading too, except one of the level \@M, as the heading of its own contents
+% (\@starttoc in amsart.cls).
+\makeatletter
+\@ifclassloaded{amsart}{%
+  \usepackage{etoolbox}%
+  \patchcmd\@startsection{\@m}{\@M}{}{%
+    \PackageError{writer-support}{amsart has another \string\@startsection}{}}%
+}{}
+\makeatother
 \providecommand{\tightlist}{%
   \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
 $if(verbatim-in-note)$

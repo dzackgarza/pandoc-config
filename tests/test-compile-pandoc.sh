@@ -56,7 +56,7 @@ $$ x = 1 $$ {#eq:one}
 See @tbl:ranks and @eq:one, following [@FS86] and [@stacks-04WM].
 EOF
 
-echo "[1/6] cross-references and citations resolve"
+echo "[1/7] cross-references and citations resolve"
 check "export succeeds" compile "$SCRATCH/refs.bib" references.md resolved
 check "table reference is numbered" \
   bash -c "pdftotext resolved-*.pdf - | grep -q 'See tbl. 1 and eq. (1)'"
@@ -64,7 +64,7 @@ check "citation is resolved" bash -c "pdftotext resolved-*.pdf - | grep -q 'FS86
 check "a citation form cites its work and names the tag" \
   bash -c "pdftotext resolved-*.pdf - | grep -q 'The25.*Tag 04WM'"
 
-echo "[2/6] an unknown citation key fails the export"
+echo "[2/7] an unknown citation key fails the export"
 printf 'See [@NoSuchKey2099].\n' > unknown.md
 check "export fails" bash -c "! compile '$SCRATCH/refs.bib' unknown.md unknown"
 check "no PDF is written" bash -c "! ls unknown-*.pdf"
@@ -74,11 +74,11 @@ check "an author who asked for it gets the PDF" \
 check "with a warning that names the key" \
   bash -c "grep -A1 'Undefined citations or references:' wanted.log | grep -q \"Citation 'NoSuchKey2099'\""
 
-echo "[3/6] a missing bibliography fails the export before pandoc runs"
+echo "[3/7] a missing bibliography fails the export before pandoc runs"
 check "export fails" bash -c "! compile /nonexistent/refs.bib references.md nobib"
 check "the failure names the file" grep -q "/nonexistent/refs.bib does not exist" nobib.log
 
-echo "[4/6] each file of PANDOC_BIB_SOURCE is a bibliography of the export"
+echo "[4/7] each file of PANDOC_BIB_SOURCE is a bibliography of the export"
 # Keys that no library of a workstation has: the export finds them only in
 # these two files.
 sed "s/@article{FS86,/@article{TwoFilesDegenerations,/" refs.bib > first.bib
@@ -100,7 +100,7 @@ check "the citation of the second file is resolved" \
   bash -c "pdftotext chapter/two-*.pdf - | grep -q 'CS88'"
 check "the folder of the document gets no bibliography link" bash -c "! test -e chapter/global.bib"
 
-echo "[5/6] an empty PANDOC_BIB_SOURCE is an export without a bibliography; backslash-delimited math is math"
+echo "[5/7] an empty PANDOC_BIB_SOURCE is an export without a bibliography; backslash-delimited math is math"
 mkdir plain
 printf 'Inline \\(x_i^2\\) and display\n\n\\[\n\\sum_{n \\ge 1} a_n\n\\]\n' > plain/plain.md
 check "export succeeds" bash -c "cd plain && PANDOC_BIB_SOURCE='' \
@@ -111,7 +111,7 @@ check "inline math is typeset, not printed as (x_i^2)" \
 check "the tex source holds math, not escaped parentheses" \
   grep -qF '\(x_i^2\)' plain/.build_pandoc/output.tex
 
-echo "[6/6] what Pandoc writes for code, tables and marked text is defined in the template"
+echo "[6/7] what Pandoc writes for code, tables and marked text is defined in the template"
 mkdir body
 cat > body/body.md <<'EOF'
 # Code
@@ -159,6 +159,33 @@ check "the references of citeproc are typeset" bash -c "cd body && \
   TEXINPUTS='.:$REPO/styles//:$REPO/config//:$REPO/figures//:' pandoc cited.md --citeproc \
     --bibliography=../refs.bib --template='$REPO/templates/research_draft.tex' -o cited.pdf && \
   pdftotext cited.pdf - | grep -q 'Inventiones'"
+
+echo "[7/7] the contents have one line for an unnumbered heading, and none for an unlisted one"
+mkdir contents
+cat > contents/contents.md <<'EOF'
+# Conventions {.unnumbered}
+
+Every lattice is even [@FS86].
+
+# Acknowledgements {.unnumbered .unlisted}
+
+We thank the referee.
+
+# Periods
+
+The period map.
+EOF
+# The lines of the contents on the first page, without numbers and pages.
+contents() {
+  pdftotext -layout -l 1 "$1" - | grep -oE 'Conventions|Acknowledgements|Periods|References|Bibliography' | tr '\n' ' '
+}
+export -f contents
+for template in research_draft.tex research_paper.tex; do
+  check "$template: export succeeds" bash -c "cd contents && PANDOC_BIB_SOURCE='$SCRATCH/refs.bib' \
+    just --justfile '$REPO/justfile' compile-pandoc contents.md ${template%.tex} $template > $template.log 2>&1"
+  check "$template: each listed heading has one line" \
+    bash -c "test \"\$(contents contents/${template%.tex}-*.pdf)\" = 'Conventions Periods References '"
+done
 
 if [ "$FAILURES" -ne 0 ]; then
   echo "❌ $FAILURES check(s) failed"
