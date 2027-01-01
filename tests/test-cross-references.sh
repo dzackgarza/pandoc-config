@@ -43,6 +43,23 @@ for template in research_draft.tex research_paper.tex ams-article.tex uga-disser
   fi
 done
 
+# A part of a document goes on with the counts of the document, and its
+# references have the numbers that the document gives their targets.
+CONTEXT='{"sections": [2, 1, 0, 0, 0], "counts": {"theorem": 3, "fig": 4},
+  "scopes": {"theorem": "2.1", "fig": ""},
+  "lastSection": {"kind": "subsec", "number": "2A", "count": 1, "scope": "2 2"},
+  "targets": {"thm:before": {"kind": "theorem", "number": "1.7", "count": 7, "scope": "1", "place": 1}}}'
+PART="$(printf '%s\n' 'See @thm:before and @lem:here.' '' '::: {.lemma #lem:here}' 'Statement.' ':::' '' '## Next {#sec:next}' '' 'See @sec:next.' \
+  | pandoc --to=plain --wrap=none -M numbering-context="$CONTEXT" --lua-filter="$REPO/filters/cross-references.lua" \
+  | tr '\302\240' ' ' | tr -s ' ' | grep See)"
+if [ "$PART" = "See theorem 1.7 and lemma 2A.4.
+See sec. 2B." ]; then
+  echo "  ✅ a part of a document goes on with the numbers of the document"
+else
+  echo "  ❌ the numbers of a part of a document are: $PART"
+  FAILURES=$((FAILURES + 1))
+fi
+
 if [ "$FAILURES" -gt 0 ]; then
   echo "❌ $FAILURES check(s) failed"
   exit 1

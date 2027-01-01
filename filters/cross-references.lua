@@ -15,6 +15,18 @@
 -- The metadata field `numbering-template` names the TeX template of the
 -- document, as an export of a Project to HTML does for the template of its
 -- PDF. Without it the rules are those of the default template.
+--
+-- The metadata field `numbering-context` is for an input that is a part of a
+-- document, as the paragraphs that an editor copies. It holds JSON that says
+-- how far the document has counted before the part and what its references
+-- print:
+--
+--   sections     the count of each level of headings
+--   counts       the count of each other counter
+--   scopes       the sections in which each other counter began
+--   lastSection  {number, kind, count, scope} of the last numbered heading
+--   targets      {number, kind, count, scope, place} of each label that the
+--                part refers to, with its place among the others
 
 local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
 local language = dofile(pandoc.path.join({directory, "authoring.lua"}))
@@ -39,6 +51,22 @@ function Counters.new(scheme)
   return setmetatable({
     scheme = scheme, sections = {}, counts = {}, scopes = {}, last_section = {number = "", kind = "sec", count = 0, scope = ""},
   }, Counters)
+end
+
+-- The decoder of JSON gives each count as a float, which Lua writes as 1.0.
+local function with_integers(value)
+  if type(value) == "table" then
+    for key, field in pairs(value) do
+      value[key] = with_integers(field)
+    end
+  end
+  return math.type(value) == "float" and math.tointeger(value) or value
+end
+
+-- Goes on where the document has counted to before the input.
+function Counters:resume(context)
+  self.sections, self.counts, self.scopes = context.sections, context.counts, context.scopes
+  self.last_section = context.lastSection
 end
 
 local function written(style, count)
@@ -212,6 +240,14 @@ end
 -- the document.
 local targets = {}
 local rows = {}
+
+-- The labels that the document has given their numbers. Those that are
+-- outside the input have their places among the others.
+local function resume_targets(known)
+  for id, entry in pairs(known) do
+    targets[id] = entry
+  end
+end
 
 local function target(id, kind, number, count, scope)
   if id ~= "" and not targets[id] then
@@ -654,7 +690,15 @@ function Pandoc(doc)
 
   local tex_template = doc.meta["numbering-template"]
   local scheme = language.numbering_scheme(tex_template and stringify(tex_template) or "")
-  doc = resolved(numbered(doc, Counters.new(scheme)), refer, accepts)
+  local counters = Counters.new(scheme)
+  local context = doc.meta["numbering-context"]
+  if context then
+    context = with_integers(pandoc.json.decode(stringify(context), false))
+    counters:resume(context)
+    resume_targets(context.targets)
+    doc.meta["numbering-context"] = nil
+  end
+  doc = resolved(numbered(doc, counters), refer, accepts)
 
   local settings = {linkReferences = true}
   local method = PANDOC_WRITER_OPTIONS.html_math_method

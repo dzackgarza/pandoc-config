@@ -529,6 +529,10 @@ A template with other counters gets a scheme of its own there and a line in
 `tests/test-cross-references.sh`, which compiles one document to PDF and to
 HTML with each template and compares the references.
 
+An editor that exports a part of a document gives the filter what the document
+has counted before the part: the metadata field `numbering-context`, whose JSON
+is described at the top of the filter.
+
 The filter runs pandoc-crossref for the captions and the formula numbers. It
 does not use the references of pandoc-crossref: in TeX they drop the authored
 text of `[see @fig:a, left]`, and they know no theorem. It is before
