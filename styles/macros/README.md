@@ -101,10 +101,13 @@ glyphs. A suggestion requires the author to select the intended meaning.
 
 ## Domain-Specific Files
 
-**`categories.tex`:**
-- Category theory macros (from `latexmacs_categories.tex`)
-- Organized internally by tier (tier 1 shortcuts, tier 2 commands, tier 3 complex)
-- Clear section headers for each tier
+**`categories.tex`** groups the category macros from `latexmacs_categories.tex` by topic.
+The first groups cover categories, modifiers, rings, modules, vector spaces,
+bundles, algebras, schemes, sheaves, homotopy, infinity categories, prismatic
+and solid categories, motives and universal constructions. The second part
+starts at `\cat` and includes torsors, modules, group actions on sets and
+spaces, vector bundles, algebras, infinity categories, motivic torsors and
+adjunctions.
 
 **`spectral.tex`:**
 - Spectral sequence macros (from `latexmacs_spectra.tex`)
@@ -182,6 +185,10 @@ or independently override their macro semantics.
 
 ## Rules of particular definitions
 
+- **`\Alg` and `\alg`** have distinct meanings. Use `\Alg` for the category
+  of algebras and `\alg` for the algebraic qualifier, as in `X^\alg` and `X^\an`.
+- **`\adj{C}{D}{F}{G}`** places the left adjoint `F` above the arrows
+  between `C` and `D` and the right adjoint `G` below them.
 - **One macro per meaning.** Letters with several meanings get one macro for
   each meaning, so each meaning keeps one display choice. The same holds for
   the macros that display as a pair of bars.

@@ -6,9 +6,11 @@ This directory contains the maximal MathJax-safe macro subset for use in Obsidia
 
 ### 1. Symlink mathjax-macros.tex to your Obsidian vault
 
+Set `VAULT` to the root of your Obsidian vault.
+
 ```bash
-ln -s /home/dzack/dotfiles/pandoc/core/obsidian/mathjax-macros.tex \
-      /home/dzack/notes/Obsidian/.obsidian/mathjax-macros.tex
+ln -s "$HOME/.pandoc/styles/obsidian/mathjax-macros.tex" \
+      "$VAULT/.obsidian/mathjax-macros.tex"
 ```
 
 ### 2. Configure better-mathjax plugin

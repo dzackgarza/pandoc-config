@@ -1,0 +1,2 @@
+# End-of-line spaces are part of the text inserted by UltiSnips.
+snippets/markdown.snippets whitespace=-blank-at-eol
