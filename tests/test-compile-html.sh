@@ -6,6 +6,7 @@ SCRATCH="$(mktemp -d -t pandoc-compile-html-XXXXXXXX)"
 trap 'rm -rf "$SCRATCH"' EXIT
 cd "$SCRATCH"
 export SVG_DIR="$SCRATCH/svg"
+export XDG_CACHE_HOME="$SCRATCH/cache"
 
 FAILURES=0
 check() {
@@ -137,29 +138,24 @@ check "build fails" bash -c "! compile_html unknown.md note.html refs.bib > unkn
 check "the failure names the key" grep -q 'NoSuchKey2099' unknown.log
 check "the previous HTML is unchanged" cmp -s previous.html note.html
 
-echo "[7/8] a citation has the label that biblatex prints in the PDF"
-# The bibliography has each case of the rule (names, prefixes, years, labels of
-# the entry, a and b), and the table has the labels that biber gives to it.
-cat > labels.lua <<'EOF'
-function Pandoc(doc)
-  local labels = {}
-  for _, work in ipairs(doc.meta.references) do
-    labels[pandoc.utils.stringify(work.id)] = pandoc.utils.stringify(work["citation-label"])
-  end
-  io.stdout:write(pandoc.json.encode(labels))
-  os.exit(0)
-end
-EOF
-printf -- '---\nnocite: "@*"\n---\n' | pandoc --from=markdown --to=plain \
-  --bibliography="$REPO/tests/fixtures/citation-labels.bib" \
-  --lua-filter="$REPO/filters/citation-labels.lua" --lua-filter=labels.lua > labels.json
-check "each label is the label of biber" \
-  bash -c "diff <(jq -S . labels.json) <(jq -S . '$REPO/tests/fixtures/citation-labels.json')"
+echo "[7/8] a citation has the label of the PDF (test-citation-labels.sh compares the outputs)"
+printf '[{"id": "json", "type": "book", "title": "T", "author": [{"family": "Jay"}], "issued": {"date-parts": [[2001]]}}]' > works.json
+check "also one of a library that LaTeX does not read" bash -c "
+  echo '[@json]' | pandoc --bibliography=works.json --csl='$REPO/csl/alpha-preview.csl' \
+    --lua-filter='$REPO/filters/citation-labels.lua' --citeproc --to=plain | grep -qF '[Jay01]'"
+check "the same works again need no run of LaTeX or biber" bash -c "
+  echo '[@json]' | PATH='$(PATH="$(path_without biber)" path_without pdflatex)' pandoc --bibliography=works.json \
+    --csl='$REPO/csl/alpha-preview.csl' --lua-filter='$REPO/filters/citation-labels.lua' --citeproc --to=plain \
+    | grep -qF '[Jay01]'"
+check "without latexmk the build fails" bash -c "! PATH='$(path_without latexmk)' compile_html note.md note.html refs.bib > nolatexmk.log 2>&1"
+check "the failure names the tool" grep -q latexmk nolatexmk.log
+check "the previous HTML is unchanged" cmp -s previous.html note.html
 check "the note prints it" grep -qF '[FS86, §5' <(command tr '\n' ' ' < previous.html | sed 's/<[^>]*>//g')
 check "the metadata of a document stays as it was" bash -c "
-  diff <(pandoc note.md -s -t markdown --bibliography=refs.bib --citeproc) \
-    <(pandoc note.md -s -t markdown --bibliography=refs.bib --lua-filter='$REPO/filters/citation-labels.lua' \
-      --citeproc --lua-filter='$REPO/filters/citation-labels.lua')"
+  front_matter() { pandoc note.md -s -t markdown --bibliography=refs.bib --csl='$REPO/csl/alpha-preview.csl' \"\$@\" \
+    | sed '1d;/^---\$/q'; }
+  diff <(front_matter --citeproc) <(front_matter --lua-filter='$REPO/filters/citation-labels.lua' \
+    --citeproc --lua-filter='$REPO/filters/citation-labels.lua')"
 
 echo "[8/8] the filters of PANDOC_DEFAULTS run before those of the recipe"
 cat > unlink.lua <<'EOF'

@@ -101,6 +101,32 @@ pandoc input.md -o output.pdf \
     -H styles/dzg-unified.sty
 ```
 
+### Why the style packages load as they do
+
+`dzg-unified.sty` and `dzg-dissertation.sty` hold no comments; the reasons for
+their lines are here.
+
+- **cleveref** loads after the packages that it hooks into and before the
+  theorem environments: `\newtheorem` tells it the name of each environment
+  only then. Otherwise a lemma, which shares the counter of theorem, is cited
+  as "theorem".
+- **The counter `none`** (`dzg-unified`): Pandoc writes `LTcaptype=none` for a
+  table without a caption, and its own template declares this counter
+  (jgm/pandoc#11201), so such a table does not advance the table counter.
+- **The `env/longtable/before` hook** (`dzg-unified`): amsthm holds a theorem
+  heading back until the first paragraph, and a longtable can start in vertical
+  mode. `\leavevmode` prints the heading first (amsthdoc, section 2.1).
+- **subfig counts as loaded** (`dzg-unified`): the header of pandoc-crossref
+  loads subfig unless it is there. subfig and subcaption cannot be loaded
+  together, and subcaption has a `\subfloat` that is compatible with subfig.
+- **`dzg-dissertation`** loads the shared tiers first and then
+  `dissertation-overrides.tex`, which holds the definitions that the submitted
+  dissertation was typeset with. Page layout and front matter are in
+  `templates/uga-dissertation.tex`. Table captions are above the table (UGA
+  formatting check). It uses amsthm only: thm-restate of thmtools defines the
+  counter of each environment that shares one, and amsthm then refuses the
+  declaration.
+
 ### Environment Setup
 
 Required in `~/.zshrc`; the canonical source is `~/.envrc`:
@@ -119,6 +145,12 @@ line in `just --list`. A recipe with a body in bash has the attribute
 `[script("bash")]`, not a shebang line. The justfile holds no comments; a
 reason for a recipe goes in this section.
 
+- **`PANDOC_UNDEFINED_REFERENCES`** says what a citation or a reference without
+  a target does to a PDF. `error` keeps the PDF in the build directory and
+  fails, for a run that nobody watches. `warn` names each one and writes the
+  PDF, as latexmk and the LaTeX editors do.
+- **`PANDOC_DEFAULTS`** holds Pandoc defaults files of the caller, separated by
+  `:`. Their filters run before those of the recipe.
 - **Environment variables are read when just parses the file.**
   `ZOTERO_GLOBAL_BIB` (default `~/zotero_global.bib`), `FIGURES_DIR`,
   `PANDOC_BIB_SOURCE`, `PANDOC_BUILD_DIR`, `PANDOC_CROSSREF` and
@@ -197,10 +229,20 @@ reason for a recipe goes in this section.
   above). `--citeproc` is after the filters, so `cross-references.lua` takes its
   references first. `citation-labels.lua` is the last filter before it: it
   labels each cited work, and a filter after it could add a citation without a
-  label. Its rule is that of biblatex, so a change of the label in `styles/` or
-  `templates/` (`\DeclareLabelalphaTemplate`, `maxalphanames`, a sorting other
-  than name, year, title) changes the filter too, and the editor's copy of the
-  rule (Zettlr, `alphabetic-labels.ts`). `HTML_MATHJAX_URL` pins one release of the MathJax major
+  label. biblatex and biber make the labels, for the PDF and for this filter,
+  from the options in `styles/dzg-biblatex.sty`, the one place that loads
+  biblatex. A change there reaches the PDF, HTML, Word and the editor (Zettlr
+  runs this filter). The filter itself states no rule of a label: it has LaTeX
+  print the label of each cited work on a page of its own, in
+  `$XDG_CACHE_HOME/pandoc-citation-labels`, where latexmk runs LaTeX again only
+  after a change. It does nothing for a citation style that prints no labels.
+  It puts the cited works with their labels in the metadata in the place of the
+  bibliography, so citeproc reads no `.bib` file a second time; for an output
+  with the metadata of the document it runs again after citeproc and gives the
+  metadata back. `pandoc.bib` in that folder holds what Pandoc read from a
+  library of another format; biber takes the first entry of a key, so it is no
+  second source for the others. Without LaTeX the labels are those of citeproc,
+  and the log says so. `HTML_MATHJAX_URL` pins one release of the MathJax major
   version that `templates/pandoc_preview_template.html` configures.
 - **`preview`** builds in a temporary folder. `compile-pandoc` copies the
   dated PDF to the invocation directory; `preview` moves it to that folder

@@ -10,24 +10,18 @@ PROJECT_BUILD_DIR := env_var_or_default("PANDOC_BUILD_DIR", BUILD_DIR_PANDOC)
 
 CROSSREF_MODE := env_var_or_default("PANDOC_CROSSREF", "crossref")
 
-# What a citation or a reference without a target does to a PDF: "error"
-# keeps the PDF in the build directory and fails, for a run that nobody
-# watches; "warn" names each one and writes the PDF, as latexmk and the LaTeX
-# editors do, for an author who asked for the PDF all the same.
 UNDEFINED_REFERENCES := env_var_or_default("PANDOC_UNDEFINED_REFERENCES", "error")
 
 PANDOC_WRITER := env_var_or_default("PANDOC_WRITER", "latex")
 
 TOP_LEVEL_DIVISION := env_var_or_default("PANDOC_TOP_LEVEL_DIVISION", "")
 
-# Pandoc defaults files of the caller, separated by ":". Their filters run
-# before those of the recipe.
 CALLER_DEFAULTS := env_var_or_default("PANDOC_DEFAULTS", "")
 
 export PANDOC_DIR := home_dir() / ".pandoc"
 export TEXINPUTS := ".:" + home_dir() + "/.pandoc/styles//:" + home_dir() + "/.pandoc/macros//:" + home_dir() + "/.pandoc/config//:" + home_dir() + "/.pandoc:" + home_dir() + "/.pandoc/figures:" + env_var_or_default("TEXINPUTS", "")
 
-test_suites := "_test-mathjax _test-macros _test-templates _test-tikz _test-tikz-filter _test-lamport-proof _test-wikilinks _test-math-delimiters _test-posets _test-compile-pandoc _test-compile-html _test-hide-solutions _test-stripmacros _test-theorem-tables _test-cross-references _test-plain-clone _test-staleness-report"
+test_suites := "_test-mathjax _test-macros _test-templates _test-tikz _test-tikz-filter _test-lamport-proof _test-wikilinks _test-math-delimiters _test-posets _test-compile-pandoc _test-compile-html _test-citation-labels _test-hide-solutions _test-stripmacros _test-theorem-tables _test-cross-references _test-plain-clone _test-staleness-report"
 
 [doc("Compile a Markdown file to a PDF in a sandbox, show it in zathura and compile it again at each change")]
 [script("bash")]
@@ -278,6 +272,10 @@ compile-html input_file output_file bib_source=PROJECT_BIB_SOURCE:
   fi
   if grep -qE '^\[tikzcd-latex-log-begin\]|^\[tikzcd\] (lualatex|pdf2svg) failed' "$LOG"; then
     echo "❌ compile-html: a TikZ figure did not compile (see the log above); $OUTPUT is not changed." >&2
+    exit 1
+  fi
+  if grep -qF '[citation-labels]' "$LOG"; then
+    echo "❌ compile-html: LaTeX gave no labels for the citations (see the log above); $OUTPUT is not changed." >&2
     exit 1
   fi
   if grep -qE 'Citeproc: citation .* not found' "$LOG"; then
@@ -589,6 +587,10 @@ _test-cross-references:
 [doc("Build a note to standalone HTML; a build that cannot finish keeps the previous HTML")]
 _test-compile-html:
   bash "{{source_directory()}}/tests/test-compile-html.sh"
+
+[doc("PDF, HTML and Word print the label that biblatex and biber make with the setup of styles/")]
+_test-citation-labels:
+  bash "{{source_directory()}}/tests/test-citation-labels.sh"
 
 [doc("Fold or drop proof and solution blocks in HTML and LaTeX output")]
 _test-hide-solutions:

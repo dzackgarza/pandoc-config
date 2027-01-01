@@ -137,6 +137,7 @@ standalone and included (see [Rendering figures](#rendering-figures)).
 | `dzg-macros` | macro tiers 1-4, `categories`, `spectral`, `figure-include` | a document with its own preamble that wants the macros only |
 | `dzg-tikz` | the shared preamble and the macros, without document-level packages | standalone figures (the renderers use it) |
 | `dzg-mathjax` | tiers 1-2, `categories`, `spectral` | the MathJax-safe subset (Obsidian, blog) |
+| `dzg-biblatex` | `biblatex` with biber and the alphabetic style: the one place for the options of the bibliography and its labels | `dzg-unified`, `dzg-dissertation` and the filter `citation-labels.lua`, which gives HTML, Word and the editor the same labels. |
 | `dzg-dissertation` | the shared preamble, the tiers, then `dissertation-overrides.tex` | the dissertation |
 | `dzg-beamer` | `preambles/dzg-math-preamble.tex`, `dzg-macros`, the arXiv theorem environments; needs the class option `notheorems` | slides (`templates/research_beamer.tex`) |
 
@@ -497,7 +498,7 @@ stylesheets and the generated MathJax macros.
 | `lamport_proof.lua` | structured (Lamport) proofs in markdown |
 | `include.lua` | include other markdown files |
 | `citation-forms.lua` | an authored citation form of `citation-forms.json` (`@stacks-04WM`) cites its work, with a link to the item; `compile-pandoc` and `compile-html` run it |
-| `citation-labels.lua` | the label of each cited work is the one that biblatex prints in the PDF (`[Bac01]`, `[BBS13a]`); runs immediately before citeproc; `compile-html` runs it |
+| `citation-labels.lua` | the label of each cited work is the one that biblatex prints in the PDF (`[Bac01]`, `[BBS13a]`), made by biblatex and biber from `styles/dzg-biblatex.sty`; runs immediately before citeproc and needs LaTeX; `compile-html` and the editor run it |
 | `run_code.lua` | run fenced code blocks at build time and embed the output (RUN_CODE.md) |
 | `sagemath-pandoc-filter` | evaluate Sage code blocks |
 | `convert_math_delimiters.lua`, `normalize_displaymath.lua`, `align-math.lua` | math delimiters and display-math layout |

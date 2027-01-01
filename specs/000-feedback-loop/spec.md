@@ -35,7 +35,8 @@ with its status.
    and cache paths with spaces (`_test-tikz-filter`), the Lamport-proof
    filter (`_test-lamport-proof`), wikilinks (`_test-wikilinks`), math delimiters
    (`_test-math-delimiters`), poset layout (`_test-posets`), the `compile-pandoc` recipe
-   (`_test-compile-pandoc`), `compile-html` (`_test-compile-html`), solution hiding
+   (`_test-compile-pandoc`), `compile-html` (`_test-compile-html`), citation labels
+   (`_test-citation-labels`), solution hiding
    (`_test-hide-solutions`), `pandoc_stripmacros.sh` (`_test-stripmacros`), theorem tables
    (`_test-theorem-tables`), a plain clone without git-lfs (`_test-plain-clone`), the staleness
    report (`_test-staleness-report`), and theorem references (`test-references`).

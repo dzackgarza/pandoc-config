@@ -92,7 +92,8 @@ _test-tikz` compiles the TikZ vocabulary and every figure object.
 
 The author builds a note to standalone HTML with MathJax, folding or hiding solutions.
 
-**Independent Test**: `just _test-compile-html` and `just _test-hide-solutions`.
+**Independent Test**: `just _test-compile-html`, `just _test-citation-labels` and
+`just _test-hide-solutions`.
 
 **Acceptance Scenarios**:
 
@@ -100,6 +101,9 @@ The author builds a note to standalone HTML with MathJax, folding or hiding solu
    HTML file is kept unchanged.
 2. **Given** proof or solution blocks, **When** the HTML or LaTeX output is built with the hide
    filters, **Then** they are folded or dropped.
+3. **Given** a citation style that prints labels, **When** a document is exported to PDF, HTML or
+   Word, **Then** each output shows the label that biblatex and biber make with the setup of
+   `styles/`, also after a change of that setup and with no change of a filter.
 
 ### User Story 5 - Export from the editor with this repository's templates (Priority: P2)
 
@@ -180,6 +184,11 @@ and is never edited here (constitution P8).
 - **FR-009** (bibliography): `bib/references.bib` MUST be changed only by the Zotero export.
 - **FR-010** (README reference): The generated reference section of README MUST match
   `bin/generate-readme-reference.py` output; `just test` regenerates it first.
+
+- **FR-011** (citation labels): biblatex and biber MUST make the label of a citation for every
+  output, from one setup in `styles/`. A filter MUST NOT state a rule or a default of biblatex
+  (constitution P3). When they cannot make the labels, the log names the cause, and
+  `compile-html` fails and keeps the previous file.
 
 ### Key Entities
 
