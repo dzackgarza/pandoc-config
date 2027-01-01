@@ -338,6 +338,9 @@ The first line of the filter is the code line
 `local ZETTLR_TIKZ_RENDER_PROTOCOL = <n>`. zettlr-pandoc reads the number
 from that line and refuses a filter without it. A change to one of the rules
 raises that number and the constant `TIKZ_RENDER_PROTOCOL` of zettlr-pandoc.
+The second line, `local ZETTLR_TIKZ_FIGURE_JOB = <n>`, is the number of the
+rules of the figure job below, which a zettlr-pandoc from before the job does
+not read and does not need: it goes on with a filter that has both.
 The filter loads no other Lua file of this repository.
 
 - **Which blocks.** A raw TeX block that starts with `\begin{tikzcd}` or
@@ -367,8 +370,27 @@ The filter loads no other Lua file of this repository.
   zettlr-pandoc gives the template of `~/.pandoc`, so no other filter data
   tree owns a preamble. The figure body goes in at the `<>` marker (the QTikz
   convention) after Pandoc applies the template, so a `$` in the figure
-  never reaches the template engine. The count of lines before the marker
+  never reaches the template engine.
+- **How TeX reads the template.** lualatex gets `tikz.tex`: the template up
+  to the marker, a `\read` from the terminal, and an `\input` of
+  `figure.tex`, which holds the definitions of the document, the figure and
+  the rest of the template. So TeX can have the whole preamble loaded before
+  there is a figure, which takes nearly all the time of a small one. This is
+  the method of
+  [tex-fast-recompile](https://github.com/user202729/tex-fast-recompile)
+  (`fastrecompile.sty`). A dumped format (`mylatexformat`, as LaTeX Workshop
+  and Org use it) cannot hold this preamble: a format has no Lua state, and
+  the OpenType fonts, graph drawing and `dzg-poset.lua` are Lua. Every figure
+  takes this one way. The count of lines before the figure in `figure.tex`
   maps a TeX `l.NN` line to the line of the figure body.
+- **The figure job.** `pandoc lua filters/tikzcd.lua`, with the variables of
+  the filter, compiles the figures of the Markdown on its standard input and
+  writes their HTML, the same as `pandoc -f markdown -t html --lua-filter`.
+  With `TIKZ_PRELOAD=1` it starts lualatex at once, before it reads the
+  input, and writes `[tikzcd-template-loaded]` to stderr when TeX waits for
+  the figure (or ended, in a template with an error). The first figure of the
+  input gets that lualatex. The one who starts the job ends it when a file of
+  the template changes: a TeX that waits has read the old ones.
 - **The commands of the document.** A document defines commands
   (`\newcommand`, `\DeclareMathOperator`, `\def`, ...) in raw TeX, and its
   formulas use them, because Pandoc expands them there (`latex_macros`).
@@ -376,8 +398,10 @@ The filter loads no other Lua file of this repository.
   block and an `\input` file reach the filter as written, and each figure is
   a TeX job of its own. The filter therefore reads the blocks in the order of
   the document (`traverse = "topdown"`), collects the definitions, and puts
-  the ones that the figure uses, also through another command, before
-  `\begin{document}` of its job. The rules are those of the Pandoc reader: a
+  the ones that the figure uses, also through another command, before the
+  figure. The commands that LaTeX allows only in a preamble
+  (`\DeclareMathOperator`) still work there: the filter moves the place where
+  LaTeX takes them away behind the definitions. The rules are those of the Pandoc reader: a
   definition holds for the figures after it, a second `\newcommand` of a
   name is ignored, and `\renewcommand` and `\def` replace. A definition of
   the document wins over the command of the preamble, and one in the figure
@@ -404,7 +428,9 @@ The filter loads no other Lua file of this repository.
   good SVG that the editor shows.
 - **The processes.** lualatex (`--shell-escape`, with `TEXINPUTS` the
   folder of the document, `FIGURE_STYLES_DIR//` and `FIGURES_SOURCE_DIR//`)
-  and pdf2svg run through `pandoc.system.command`, with no shell, so a path
+  runs through `io.popen`, because it needs a line of input after its start;
+  each path in that command is quoted. pdf2svg, and lualatex for a full
+  document, run through `pandoc.system.command`, with no shell. So a path
   with a space is one argument (`test_cache_only` in `tests/test-tikz-filter.py`). Their output is
   captured: stdout of the filter is its document, and a TeX log in it would
   break a later `pandoc -f latex` of the output.

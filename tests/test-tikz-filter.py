@@ -448,6 +448,63 @@ def test_document_macros() -> None:
         fail("a command defined after the figure is unknown in it, as in TeX", cp.stderr[-600:])
 
 
+def figure_job(source: Path, env: dict[str, str]) -> subprocess.CompletedProcess:
+    """Give a figure job its Markdown after TeX has read the template."""
+    job = subprocess.Popen(
+        ["pandoc", "lua", str(FILTER)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env={**env, "TIKZ_PRELOAD": "1"},
+    )
+    assert job.stderr is not None
+    loaded = job.stderr.readline()
+    stdout, stderr = job.communicate(source.read_text())
+    return subprocess.CompletedProcess(job.args, job.returncode, stdout, loaded + stderr)
+
+
+def test_figure_job() -> None:
+    """A job that has the template loaded draws what the filter draws."""
+    with tempfile.TemporaryDirectory(prefix="tikz job ") as work:
+        source = Path(work) / "input.md"
+        source.write_text(
+            "\\DeclareMathOperator{\\figop}{Op}\n\n\\newcommand{\\figname}[1]{\\figop(#1)}\n\n"
+            "\\begin{tikzcd}\n\\figname{X} \\ar[r] & Y\n\\end{tikzcd}\n"
+        )
+
+        def env(cache: str) -> dict[str, str]:
+            return {**os.environ, "SVG_DIR": f"{work}/{cache}", "PANDOC_DOC_PATH": str(source)}
+
+        filtered = pandoc_transform(source, "html", env("filter"))
+        job = figure_job(source, env("job"))
+        if (
+            job.stderr.startswith("[tikzcd-template-loaded]")
+            and "<svg" in job.stdout
+            and job.stdout == filtered.stdout
+        ):
+            check("the figure job writes the HTML of the filter")
+        else:
+            fail("the figure job writes the HTML of the filter", job.stderr[-600:])
+
+        stored = figure_job(source, {**env("job"), "TIKZ_CACHE_ONLY": "1"})
+        if stored.returncode == 0 and stored.stdout == job.stdout:
+            check("a figure job with a stored figure ends the TeX that waits")
+        else:
+            fail("a figure job with a stored figure ends the TeX that waits", stored.stderr[-600:])
+
+        source.write_text("\\begin{tikzcd}\nX & \\figunknown\n\\end{tikzcd}\n")
+
+        def errors(run: subprocess.CompletedProcess) -> list[str]:
+            return [x for x in run.stderr.splitlines() if x.startswith("[tikzcd-figure-error]")]
+
+        found = errors(figure_job(source, env("job")))
+        if found and found == errors(pandoc_transform(source, "html", env("filter"))):
+            check("the figure job names the errors of the filter, with their lines")
+        else:
+            fail("the figure job names the errors of the filter, with their lines", str(found))
+
+
 def test_bad_tikz_crashes() -> None:
     """Invalid tikz must fail loudly and carry the actual lualatex transcript."""
     path = FIXTURES / "bad-tikz" / "input.md"
@@ -514,6 +571,12 @@ def main() -> None:
             "commands of the document",
             [
                 test_document_macros,
+            ],
+        ),
+        (
+            "figure job",
+            [
+                test_figure_job,
             ],
         ),
         (

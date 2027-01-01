@@ -1,7 +1,15 @@
 local ZETTLR_TIKZ_RENDER_PROTOCOL = 4
+local ZETTLR_TIKZ_FIGURE_JOB = 1
 local system = require 'pandoc.system'
 local path = require 'pandoc.path'
 local home = os.getenv("HOME")
+
+-- `pandoc lua tikzcd.lua` is the job of one figure: TeX can read the template
+-- before the text of the figure is there (AGENTS.md, "The figure job").
+local figure_job = FORMAT == nil
+if figure_job then
+  FORMAT = "html"
+end
 
 local debug_mode = os.getenv("TIKZCD_DEBUG") == "1"
 local function log(msg)
@@ -58,7 +66,10 @@ local function figure_template()
   return pandoc.template.compile(template_str), template_str
 end
 
-local function emit_figure_compile_error(log_path, figure_body, preamble_lines)
+-- `tikz.tex` writes this line to its log when it begins to read `figure.tex`.
+local FIGURE_BEGINS = "[tikzcd-figure-begins]"
+
+local function emit_figure_compile_error(log_path, figure_body, lines_before)
   if not path.exists(log_path, "file") then
     return
   end
@@ -73,13 +84,20 @@ local function emit_figure_compile_error(log_path, figure_body, preamble_lines)
   for line in (log_text .. "\n"):gmatch("(.-)\n") do
     log_lines[#log_lines + 1] = line
   end
-  for i = 1, #log_lines do
+  -- The line number of an error before the figure is that of another file.
+  local first = 1
+  if lines_before > 0 then
+    repeat
+      first = first + 1
+    until first > #log_lines or log_lines[first - 1] == FIGURE_BEGINS
+  end
+  for i = first, #log_lines do
     local message = log_lines[i]:match("^!%s*(.+)$")
     if message then
       for j = i + 1, #log_lines do
         local tex_line = log_lines[j]:match("^l%.(%d+)")
         if tex_line then
-          local body_line = tonumber(tex_line) - preamble_lines
+          local body_line = tonumber(tex_line) - lines_before
           local src = body_lines[body_line]
           if src and src ~= "" then
             io.stderr:write("[tikzcd-figure-error] " .. body_line .. "|" .. message .. "|" .. src .. "\n")
@@ -121,7 +139,91 @@ local function run(program, args, environment)
   return exit, stdout .. stderr
 end
 
-local function run_latex_and_convert(tex_source, tmp_prefix, hash, doc_dir, figure_body, preamble_lines)
+local LUALATEX_OPTIONS = { "--shell-escape", "-interaction=nonstopmode" }
+
+local function shell_word(text)
+  return "'" .. text:gsub("'", "'\\''") .. "'"
+end
+
+-- LaTeX takes the commands that belong in a preamble away at
+-- `\begin{document}`. Here it does so after the definitions of the document,
+-- which `figure.tex` holds.
+local KEEP_PREAMBLE_COMMANDS = [[\makeatletter\let\dzgtikz@preamblecmds\@preamblecmds\let\@preamblecmds\@empty]]
+  .. [[\gdef\dzgtikz@endpreamble{\gdef\do##1{\global\let##1\@notprerr}\dzgtikz@preamblecmds\global\let\do\noexpand}\makeatother]]
+local END_PREAMBLE = [[\csname dzgtikz@endpreamble\endcsname]]
+
+-- Starts TeX on the template. TeX reads it up to the `<>` marker and waits for
+-- a line on its standard input. Then it reads `figure.tex`: the definitions,
+-- the figure and the rest of the template. This is how tex-fast-recompile
+-- (github.com/user202729/tex-fast-recompile, fastrecompile.sty) keeps a
+-- preamble loaded. A dumped format (mylatexformat) cannot: it has no Lua state.
+-- With `announce`, TEMPLATE_LOADED goes to the standard error of Pandoc when
+-- TeX waits, and when it ended before that.
+local TEMPLATE_LOADED = "[tikzcd-template-loaded]"
+
+local function start_template(tmp, doc_dir, announce)
+  local tikz_doc_template = figure_template()
+  local rendered = pandoc.layout.render(pandoc.template.apply(tikz_doc_template, {}))
+  local marker_at = rendered:find("<>", 1, true)
+  if not marker_at then
+    error("tikzcd.lua: per-figure template carries no `<>` source marker (QTikz convention)")
+  end
+  local head = rendered:sub(1, marker_at - 1)
+  local body_at = head:find("\\begin{document}", 1, true)
+  if not body_at then
+    error("tikzcd.lua: per-figure template carries no \\begin{document} before its `<>` marker")
+  end
+  local announcement = "echo '" .. TEMPLATE_LOADED .. "' >&3"
+  system.write_file(tmp .. "/tikz.tex", table.concat({
+    head:sub(1, body_at - 1), KEEP_PREAMBLE_COMMANDS, "\n", head:sub(body_at),
+    announce and [[\directlua{os.execute("]] .. announcement .. [[")}]] or "",
+    -- TeX reads from a terminal only in mode 3; the figure gets nonstopmode.
+    [[\begingroup\interactionmode3\endlinechar-1\read-1to\dzgtikzgo\interactionmode1\endgroup]],
+    [[\immediate\write-1{]], FIGURE_BEGINS, "}",
+    -- The end of the line ends the name of the file, so it gives no space.
+    [[\csname @@input\endcsname "]], tmp, "/figure.tex\"\n",
+  }))
+
+  local words = { announce and "exec 3>&2;" or "exec", "lualatex" }
+  for _, option in ipairs(LUALATEX_OPTIONS) do
+    words[#words + 1] = option
+  end
+  words[#words + 1] = shell_word("-output-directory=" .. tmp)
+  words[#words + 1] = shell_word(tmp .. "/tikz.tex")
+  words[#words + 1] = ">" .. shell_word(tmp .. "/lualatex.out") .. " 2>&1"
+  if announce then
+    words[#words + 1] = "; ended=$?; " .. announcement .. "; exit $ended"
+  end
+  local environment = system.environment()
+  environment.TEXINPUTS = tex_inputs(doc_dir)
+  local process = system.with_environment(environment, function()
+    return assert(io.popen(table.concat(words, " "), "w"))
+  end)
+
+  return {
+    tmp = tmp,
+    finish = function(definitions, body)
+      local before = END_PREAMBLE .. "%\n"
+      if definitions ~= "" then
+        before = definitions .. "%\n" .. before
+      end
+      system.write_file(tmp .. "/figure.tex", before .. body .. rendered:sub(marker_at + 2))
+      process:write("\n")
+      local ended, _, exit = process:close()
+      local output = system.read_file(tmp .. "/lualatex.out")
+      return not ended and exit or false, output, select(2, before:gsub("\n", "\n"))
+    end,
+    -- TeX finds the end of its input where it waits, and ends.
+    stop = function()
+      process:close()
+    end,
+  }
+end
+
+-- `compile(tmp)` makes `tikz.pdf` in `tmp`. It returns the exit code of a
+-- failed TeX, the output of TeX, and the lines of its file before `figure_body`.
+-- Without a `folder` the files of the compile get a temporary one.
+local function compile_and_convert(tmp_prefix, hash, figure_body, compile, folder)
   local svg_path = svg_dir .. "/dzgtikz-" .. hash .. ".svg"
   local pdf_path = svg_dir .. "/dzgtikz-" .. hash .. ".pdf"
 
@@ -137,17 +239,10 @@ local function run_latex_and_convert(tex_source, tmp_prefix, hash, doc_dir, figu
 
   system.make_directory(svg_dir, true)
 
-  return system.with_temporary_directory(tmp_prefix .. "-" .. hash, function(tmp)
-    local tex_path = tmp .. "/tikz.tex"
-    system.write_file(tex_path, tex_source)
-
-    local environment = system.environment()
-    environment.TEXINPUTS = tex_inputs(doc_dir)
-    local latex_exit, latex_output = run("lualatex", {
-      "--shell-escape", "-interaction=nonstopmode", "-output-directory=" .. tmp, tex_path,
-    }, environment)
+  local function work(tmp)
+    local latex_exit, latex_output, lines_before = compile(tmp)
     if latex_exit then
-      if not emit_figure_compile_error(tmp .. "/tikz.log", figure_body, preamble_lines) then
+      if not emit_figure_compile_error(tmp .. "/tikz.log", figure_body, lines_before) then
         io.stderr:write("[tikzcd] lualatex failed (exit " .. tostring(latex_exit) .. ") without a TeX log:\n" .. latex_output .. "\n")
       end
       return nil, nil
@@ -175,7 +270,12 @@ local function run_latex_and_convert(tex_source, tmp_prefix, hash, doc_dir, figu
     end
 
     return svg_path, pdf_path
-  end)
+  end
+
+  if folder then
+    return work(folder)
+  end
+  return system.with_temporary_directory(tmp_prefix .. "-" .. hash, work)
 end
 
 local function existing_file(base_path)
@@ -408,69 +508,57 @@ local function figure_input(text)
   return nil
 end
 
+local function document_directory()
+  return (os.getenv("PANDOC_DOC_PATH") or ""):match("(.+)[/\\]") or "."
+end
+
+-- A source that is a whole LaTeX document gets no template.
+local function compile_full_document(resolved_source, doc_dir)
+  local render_context_hash = os.getenv("TIKZ_RENDER_CONTEXT_HASH") or ""
+  local hash = pandoc.sha1(resolved_source .. "\0" .. render_context_hash .. "\0" .. doc_dir)
+  return compile_and_convert("tikzfull", hash, resolved_source, function(tmp)
+    system.write_file(tmp .. "/tikz.tex", resolved_source)
+    local environment = system.environment()
+    environment.TEXINPUTS = tex_inputs(doc_dir)
+    local options = pandoc.List(LUALATEX_OPTIONS) .. { "-output-directory=" .. tmp, tmp .. "/tikz.tex" }
+    local exit, output = run("lualatex", options, environment)
+    return exit, output, 0
+  end)
+end
+
+-- The TeX of a figure job, until a figure takes it.
+local waiting
+
 local function compile_tikz(source)
   local centered_input = source:match("^%s*\\begin{center}%s*(\\input%s*{[^{}]+})%s*\\end{center}%s*$")
   if centered_input and figure_input(centered_input) then
     source = centered_input
   end
-  local doc_path = os.getenv("PANDOC_DOC_PATH")
-  local doc_dir = "."
-  if doc_path and doc_path ~= "" then
-    doc_dir = doc_path:match("(.+)[/\\]") or doc_dir
-  end
-
+  local doc_dir = document_directory()
   local resolved_source = resolve_inputs(source, doc_dir)
-
-  local render_context_hash = os.getenv("TIKZ_RENDER_CONTEXT_HASH") or ""
   if resolved_source:match("\\documentclass") and resolved_source:match("\\begin%s*{document}") then
-    local hash = pandoc.sha1(resolved_source .. "\0" .. render_context_hash .. "\0" .. doc_dir)
-    return run_latex_and_convert(resolved_source, "tikzfull", hash, doc_dir, resolved_source, 0)
+    return compile_full_document(resolved_source, doc_dir)
   end
-  local tikz_doc_template, template_str = figure_template()
 
+  local _, template_str = figure_template()
   local definitions = document_definitions_in(resolved_source)
   local preamble = template_str
   if definitions ~= "" then
     preamble = template_str .. "\0" .. definitions
   end
+  local render_context_hash = os.getenv("TIKZ_RENDER_CONTEXT_HASH") or ""
   local hash = pandoc.sha1(resolved_source .. "\0" .. preamble .. "\0" .. render_context_hash .. "\0" .. doc_dir)
-
-  local ctx = {}
-  local rendered = pandoc.layout.render(pandoc.template.apply(tikz_doc_template, ctx))
-  local marker_at = rendered:find("<>", 1, true)
-  if not marker_at then
-    error("tikzcd.lua: per-figure template carries no `<>` source marker (QTikz convention)")
-  end
-  local head = rendered:sub(1, marker_at - 1)
-  if definitions ~= "" then
-    local body_at = head:find("\\begin{document}", 1, true)
-    if not body_at then
-      error("tikzcd.lua: per-figure template carries no \\begin{document} before its `<>` marker")
-    end
-    head = head:sub(1, body_at - 1) .. definitions .. "\n" .. head:sub(body_at)
-  end
-  local preamble_lines = select(2, head:gsub("\n", "\n"))
-  local tex_source = head .. resolved_source .. rendered:sub(marker_at + 2)
 
   log("compile_tikz: hash=" .. hash .. " source_length=" .. #resolved_source)
   if debug_mode then
     local preview = resolved_source:sub(1, 200):gsub("\n", "\\n")
     log("compile_tikz: source_preview: " .. preview)
   end
-  return run_latex_and_convert(tex_source, "tikzcd", hash, doc_dir, resolved_source, preamble_lines)
-end
-
-local function compile_tikz_document(source)
-  local doc_path = os.getenv("PANDOC_DOC_PATH")
-  local doc_dir = "."
-  if doc_path and doc_path ~= "" then
-    doc_dir = doc_path:match("(.+)[/\\]") or doc_dir
-  end
-
-  local resolved_source = resolve_inputs(source, doc_dir)
-  local render_context_hash = os.getenv("TIKZ_RENDER_CONTEXT_HASH") or ""
-  local hash = pandoc.sha1(resolved_source .. "\0" .. render_context_hash .. "\0" .. doc_dir)
-  return run_latex_and_convert(resolved_source, "tikzfull", hash, doc_dir, resolved_source, 0)
+  local tex = waiting
+  waiting = nil
+  return compile_and_convert("tikzcd", hash, resolved_source, function(tmp)
+    return (tex or start_template(tmp, doc_dir)).finish(definitions, resolved_source)
+  end, tex and tex.tmp)
 end
 
 local function compile_tikz_code_block(el)
@@ -482,7 +570,8 @@ local function compile_tikz_code_block(el)
   local is_document = source:match("\\documentclass") ~= nil
     and source:match("\\begin%s*{document}") ~= nil
   if is_document then
-    local svg_path, pdf_path = compile_tikz_document(source)
+    local doc_dir = document_directory()
+    local svg_path, pdf_path = compile_full_document(resolve_inputs(source, doc_dir), doc_dir)
     return svg_path, pdf_path, false
   end
 
@@ -682,6 +771,23 @@ if FORMAT:match 'html' then
 
     return with_figure_attributes(make_html_output(svg_path, "tikzcode"), el)
   end
+end
+
+if figure_job then
+  local html = system.with_temporary_directory("tikz-job", function(tmp)
+    if os.getenv("TIKZ_PRELOAD") == "1" then
+      waiting = start_template(tmp, document_directory(), true)
+    end
+    local document = pandoc.read(io.read("a"), "markdown")
+    local done, result = pcall(function()
+      return pandoc.write(document:walk(figures), "html")
+    end)
+    if waiting then
+      waiting.stop()
+    end
+    return done and result or error(result, 0)
+  end)
+  io.write(html, "\n")
 end
 
 return { figures }
