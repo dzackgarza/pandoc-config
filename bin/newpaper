@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+"$HOME/.pandoc/bin/initNotes"
+nvim Makefile
+echo "Rename default.bib!"

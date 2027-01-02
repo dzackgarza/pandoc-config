@@ -2,5 +2,5 @@
 \RequirePackage{catchfile}
 
 \makeatletter
-\newcommand{\ctikzsvg}[2][width=\linewidth]{\begingroup\CatchFileEdef\abspath{|kpsewhich "#2"}{\endlinechar=-1 }\ifx\abspath\@empty\PackageError{figure-include}{Figure `#2' not found on TEXINPUTS}{}\else\immediate\write18{python3 /home/dzack/.pandoc/bin/render_figures.py \abspath}\fi\filename@parse{#2}\@expandtwoargs\in@{objects/}{\filename@area}\ifin@\edef\dzg@svgdir{\filename@area}\else\def\dzg@svgdir{}\fi\begin{center}\includesvg[#1]{/home/dzack/.pandoc/figures/rendered/\dzg@svgdir\filename@base}\end{center}\endgroup}
+\newcommand{\ctikzsvg}[2][width=\linewidth]{\begingroup\CatchFileEdef\dzg@home{|kpsewhich -var-value=HOME}{\endlinechar=-1 }\CatchFileEdef\abspath{|kpsewhich "#2"}{\endlinechar=-1 }\ifx\abspath\@empty\PackageError{figure-include}{Figure `#2' not found on TEXINPUTS}{}\else\immediate\write18{python3 "\dzg@home/.pandoc/bin/render_figures.py" "\abspath"}\fi\filename@parse{#2}\@expandtwoargs\in@{objects/}{\filename@area}\ifin@\edef\dzg@svgdir{\filename@area}\else\def\dzg@svgdir{}\fi\begin{center}\includesvg[#1]{\dzg@home/.pandoc/figures/rendered/\dzg@svgdir\filename@base}\end{center}\endgroup}
 \makeatother

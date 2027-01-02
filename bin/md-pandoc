@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "Usage: $0 [--here] input.md"
+  exit 1
+fi
+
+if [[ "$1" == "--here" ]]; then
+  here=true
+  input="$2"
+else
+  here=false
+  input="$1"
+fi
+
+if [[ ! -f "$input" ]]; then
+  echo "Error: File '$input' not found."
+  exit 1
+fi
+
+export TEXINPUTS="$HOME/.pandoc/styles//:${TEXINPUTS:-}"
+defaults_path="$HOME/.pandoc/defaults/md-pandoc.yaml"
+
+filename="${input##*/}"
+basename="${filename%.*}"
+if $here; then
+  output="${basename}.pdf"
+else
+  tmpdir=$(mktemp -d)
+  output="${tmpdir}/${basename}.pdf"
+fi
+
+cmd=(pandoc "$input" --defaults="$defaults_path" -M include-auto -o "$output")
+
+echo "Running: ${cmd[*]}"
+"${cmd[@]}"
+
+full_output_path="$(realpath "$output")"
+echo "PDF generated at: $full_output_path"
+
+xdg-open "$output" & disown

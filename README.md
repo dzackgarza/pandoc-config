@@ -836,6 +836,7 @@ Regenerate with `just readme-reference`.
 | `\WI` | 0 | `\mathrm{WI}` |
 | `\Zar` | 0 | `{\mathrm{Zar}}` |
 | `\alev` | 0 | `{\,\mathrm{a.e.}}` |
+| `\alg` | 0 | `{\mathrm{alg}}` |
 | `\amp` | 0 | `{\mathrm{amp}}` |
 | `\an` | 0 | `{\mathrm{an}}` |
 | `\can` | 0 | `{\mathrm{can}}` |
@@ -858,6 +859,8 @@ Regenerate with `just readme-reference`.
 | `\isotrop` | 0 | `\mathrm{isotrop}` |
 | `\lf` | 0 | `{\mathrm{lf}}` |
 | `\lft` | 0 | `\mathrm{lft}` |
+| `\linebundle` | 0 | `{\mathrm{line}}` |
+| `\nonalg` | 0 | `{\mathrm{nonalg}}` |
 | `\odd` | 0 | `\text{odd}` |
 | `\perf` | 0 | `{\mathrm{perf}}` |
 | `\poly` | 0 | `\mathrm{poly}` |
@@ -899,6 +902,7 @@ Regenerate with `just readme-reference`.
 | `\Arg` | 0 | `\operatorname{Arg}` |
 | `\ASL` | 0 | `\operatorname{ASL}` |
 | `\Aut` | 0 | `\operatorname{Aut}` |
+| `\autsheaf` | 0 | `\underline{\Aut}` |
 | `\Ball` | 0 | `{B}` |
 | `\Base` | 0 | `{ \operatorname{Base}}` |
 | `\bb` | 0 | `\operatorname{BB}` |
@@ -1010,6 +1014,7 @@ Regenerate with `just readme-reference`.
 | `\Fppf` | 0 | `\mathrm{\operatorname{Fppf}}` |
 | `\fpqc` | 0 | `{\operatorname{fpqc}}` |
 | `\Fr` | 0 | `\operatorname{Fr}` |
+| `\Flag` | 0 | `\operatorname{Flag}` |
 | `\Frac` | 0 | `\operatorname{Frac}` |
 | `\Frame` | 0 | `\operatorname{Frame}` |
 | `\Frob` | 0 | `\operatorname{Frob}` |
@@ -1053,6 +1058,7 @@ Regenerate with `just readme-reference`.
 | `\Inn` | 0 | `\operatorname{Inn}` |
 | `\Intersect` | 0 | `\bigcap` |
 | `\Isom` | 0 | `{\mathrm{Isom}}` |
+| `\isomsheaf` | 0 | `\underline{\Isom}` |
 | `\Jac` | 0 | `\operatorname{Jac}` |
 | `\jan` | 0 | `\operatorname{Jan}` |
 | `\JCF` | 0 | `\operatorname{JCF}` |
@@ -1108,6 +1114,7 @@ Regenerate with `just readme-reference`.
 | `\Orth` | 0 | `{\operatorname{O}}` |
 | `\Out` | 0 | `\operatorname{Out}` |
 | `\per` | 0 | `\operatorname{per}` |
+| `\Per` | 0 | `\operatorname{Per}` |
 | `\period` | 0 | `\operatorname{period}` |
 | `\PGL` | 0 | `\operatorname{PGL}` |
 | `\PHS` | 0 | `\operatorname{PHS}` |
@@ -1118,6 +1125,7 @@ Regenerate with `just readme-reference`.
 | `\PO` | 0 | `{\operatorname{PO}}` |
 | `\pr` | 0 | `{\operatorname{pr}}` |
 | `\prim` | 0 | `{\operatorname{prim}}` |
+| `\Prim` | 0 | `\operatorname{Prim}` |
 | `\prin` | 0 | `\operatorname{prin}` |
 | `\Prin` | 0 | `\operatorname{Prin}` |
 | `\Proj` | 0 | `\operatorname{Proj}` |
@@ -1306,6 +1314,8 @@ Regenerate with `just readme-reference`.
 | `\Spinc` | 0 | `\mathrm{Spin}^{{ \scriptscriptstyle \mathbf C} }` |
 | `\T` | 0 | `{\mathbf{T}}` |
 | `\Tensor` | 0 | `\bigotimes` |
+| `\directsum` | 0 | `\oplus` |
+| `\Directsum` | 0 | `\bigoplus` |
 | `\tensor` | 0 | `\otimes` |
 | `\tgn` | 0 | `{ \mathcal{T}_{g, n} }` |
 | `\TM` | 0 | `{\T M}` |
@@ -1957,6 +1967,8 @@ Regenerate with `just readme-reference`.
 | `\multichoose` | 2 | `{\left(\kern-.3em\left(\genfrac{}{}{0pt}{}{#1}{#2}\right)\kern-.3em\right)}` |
 | `\qty` | 1 | `\left( #1 \right)` |
 | `\intvl` | 1 | `\left[ #1 \right]` |
+| `\bqty` | 1 | `\left[ #1 \right]` |
+| `\Bqty` | 1 | `\left\{ #1 \right\}` |
 | `\bdlattice` | 2 | `\overline{#1}_{ #2 }` |
 | `\perpin` | 2 | `#2^{\perp_{#1}}` |
 | `\signature` | 1 | `\operatorname{sign}\qty{#1}` |
@@ -2156,9 +2168,8 @@ Regenerate with `just readme-reference`.
 | `\VectSp` | 0 | `{ \Vect }` |
 | `\VectBun` | 0 | `{ \VectBundle }` |
 | `\Bung` | 0 | `{ \Bun\qty{G}}` |
-| `\Alg` | 0 | `\mathsf{Alg}` |
+| `\Alg` | 0 | `{\mathsf{Alg}}` |
 | `\Hopf` | 0 | `\mathsf{Hopf}` |
-| `\alg` | 0 | `\Alg` |
 | `\scalg` | 0 | `\mathsf{sCAlg}` |
 | `\cAlg` | 0 | `{\mathsf{cAlg}}` |
 | `\calg` | 0 | `\mathsf{CAlg}` |
@@ -2205,6 +2216,9 @@ Regenerate with `just readme-reference`.
 | `\Desc` | 0 | `{\mathsf{Desc}}` |
 | `\FFlat` | 0 | `{\mathsf{FFlat}}` |
 | `\Perv` | 0 | `\mathsf{Perv}` |
+| `\An` | 0 | `{\mathsf{An}}` |
+| `\El` | 0 | `{\mathsf{El}}` |
+| `\RFib` | 0 | `{\mathsf{RFib}}` |
 | `\smsch` | 0 | `{ \smooth\Sch }` |
 | `\Sch` | 0 | `{\mathsf{Sch}}` |
 | `\Schf` | 0 | `{\mathsf{Schf}}` |
@@ -2334,7 +2348,7 @@ Regenerate with `just readme-reference`.
 
 | Macro | Args | Expansion |
 | --- | --- | --- |
-| `\ctikzsvg` | 2 | `\begingroup \CatchFileEdef\abspath{\|kpsewhich "#2"}{\endlinechar=-1 }\immediate\write18{python3 /home/dzack/.pandoc/bin/render_figures.py \abspath}\filename@parse{#2}\@expandtwoargs\in@{objects/}{\filename@area}\ifin@\edef\dzg@svgdir{\filename@area}\else\def\dzg@svgdir{}\fi \begin{center}% \includesvg[#1]{/home/dzack/.pandoc/figures/rendered/\dzg@svgdir\filename@base}% \end{center}\endgroup` |
+| `\ctikzsvg` | 2 | `` \begingroup\CatchFileEdef\dzg@home{\|kpsewhich -var-value=HOME}{\endlinechar=-1 }\CatchFileEdef\abspath{\|kpsewhich "#2"}{\endlinechar=-1 }\ifx\abspath\@empty\PackageError{figure-include}{Figure `#2' not found on TEXINPUTS}{}\else\immediate\write18{python3 "\dzg@home/.pandoc/bin/render_figures.py" "\abspath"}\fi\filename@parse{#2}\@expandtwoargs\in@{objects/}{\filename@area}\ifin@\edef\dzg@svgdir{\filename@area}\else\def\dzg@svgdir{}\fi\begin{center}\includesvg[#1]{\dzg@home/.pandoc/figures/rendered/\dzg@svgdir\filename@base}\end{center}\endgroup `` |
 
 ### `styles/macros/environments.tex`
 
@@ -2481,6 +2495,7 @@ Regenerate with `just readme-reference`.
 | `bb-cusps/f2d-p` | `\pic {object=bb-cusps/f2d-p}` | `The shape of Scattone's diagram of F_{2d} for d of class N, an odd prime [Sca87 §6]: a 0-cusp p_0 meeting the 1-cusps C_i over H/SL_2(Z), and 0-cusps p_1, ..., p_{(N-1)/2} meeting the 1-cusps ...` |
 | `bb-cusps/f4` | `\pic {object=bb-cusps/f4}` | `F_4, K3 surfaces of degree 4: one 0-cusp -P [Sca87 §6]. 1-cusps named by the root system of the boundary lattice (Scattone).` |
 | `bb-cusps/fco` | `\pic {object=bb-cusps/fco}` | `Unpolarized Coble F_Co (writing/coble/cusp-correspondence), T_Co = <2>+E_10(2).` |
+| `bb-cusps/fco2` | `\pic {object=bb-cusps/fco2}` | `` |
 | `bb-cusps/fell` | `\pic {object=bb-cusps/fell}` | `F_ell, elliptic K3 surfaces: one 0-cusp -P [Sca87 §6]. 1-cusps named by the root system of the boundary lattice (Scattone); the unimodular D_16 lattice is D_16^+.` |
 | `bb-cusps/fen` | `\pic {object=bb-cusps/fen}` | `Unpolarized Enriques F_En [AEGS25], [Ste91 §4.2], T_En = U+U(2)+E_8(2).` |
 | `bb-cusps/fen2` | `\pic {object=bb-cusps/fen2}` | `Sterk's F_{En,2} [Ste91 §4]: five 0-cusps -1, ..., -5 and nine 1-cusps named by the 0-cusps in their closure (-12, -245, -13, ...).` |

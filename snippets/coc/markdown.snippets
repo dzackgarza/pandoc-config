@@ -1,0 +1,132 @@
+# A valid snippet should starts with:
+#
+#		snippet trigger_word [ "description" [ options ] ]
+#
+# and end with:
+#
+#		endsnippet
+#
+# Snippet options:
+#
+#		b - Beginning of line.
+#		i - In-word expansion.
+#		w - Word boundary.
+#		r - Regular expression
+#		e - Custom context snippet
+#		A - Snippet will be triggered automatically, when condition matches.
+#
+# Basic example:
+#
+#		snippet emitter "emitter properties" b
+#		private readonly ${1} = new Emitter<$2>()
+#		public readonly ${1/^_(.*)/$1/}: Event<$2> = this.$1.event
+#		endsnippet
+#
+# Online reference: https://github.com/SirVer/ultisnips/blob/master/doc/UltiSnips.txt
+snippet rmk "remark" b
+:::{.remark}
+${1}
+:::
+${0}
+endsnippet
+
+snippet cmt "comment" b
+<!--
+TODO: ${1}
+--->
+${0}
+endsnippet
+
+snippet thm "theorem" b
+:::{.theorem}
+${1}
+:::
+${0}
+endsnippet
+
+snippet def "definition" b
+:::{.definition}
+${1}
+:::
+${0}
+endsnippet
+
+snippet pf "proof" b
+:::{.proof}
+${1}
+:::
+${0}
+endsnippet
+
+snippet proof "proof" b
+:::{.proof}
+${1}
+:::
+${0}
+endsnippet
+
+
+snippet cor "corollary" b
+:::{.corollary}
+${1}
+:::
+${0}
+endsnippet
+
+snippet ex "example" b
+:::{.example}
+${1}
+:::
+${0}
+endsnippet
+
+snippet lem "lemma" b
+:::{.lemma}
+${1}
+:::
+${0}
+endsnippet
+
+snippet prop "proposition" b
+:::{.proposition}
+${1}
+:::
+${0}
+endsnippet
+
+snippet exc "exercise" b
+:::{.exercise}
+${1}
+:::
+${0}
+endsnippet
+
+snippet fig "latex figure" b
+\begin{figure}[H]
+\centering
+\caption{${1}}
+\label{fig:${2}}
+\end{figure}
+${0}
+endsnippet
+
+snippet align "align*" b
+\begin{align*}
+${1}
+\end{align*}
+${0}
+endsnippet
+
+snippet begin "align*" b
+\begin{align*}
+${1}
+\end{align*}
+${0}
+endsnippet
+
+snippet cases "cases" b
+\begin{cases}
+${1}
+\end{cases}
+${0}
+endsnippet
