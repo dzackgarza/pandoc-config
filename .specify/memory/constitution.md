@@ -94,8 +94,9 @@ Source: AGENTS "`bib/references.bib` is generated: never edit it".
 
 ### P9. Escape hatches produce self-contained artifacts
 
-A document that leaves the ecosystem gets its macros inlined (`bin/pandoc_stripmacros.sh`,
-`bin/xpandlatex`) and, optionally, its diagrams rendered to macro-free files.
+A document that leaves the ecosystem gets its macros inlined and, optionally,
+its diagrams rendered to macro-free files. For Markdown, use
+`bin/pandoc_stripmacros.sh`.
 
 Source: README "Escape hatches for collaboration".
 

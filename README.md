@@ -438,6 +438,28 @@ default grading was chosen.
   is compiled by `filters/tikzcd.lua` into an SVG (HTML) or PDF (LaTeX).
 - `templates/qtikz-template.pgs` is the QTikz editor template.
 
+## Citation forms
+
+Write `[@stacks-04WM]` to cite the Stacks Project with a link to Tag 04WM.
+The bibliography supplies one record for the work. Individual tags need no
+BibTeX records. Zotero owns the work's metadata.
+
+`filters/citation-forms.json` owns the syntax and its interpretation. The
+first matching pattern selects the bibliography `key`. Its single capture
+is the identifier appended to `label` and `url`. Use anchored patterns in
+the common subset of Lua patterns, JavaScript and Python regular expressions.
+Use literal ASCII text, bracket classes and one capture of URL-safe ASCII
+characters. Use `[-]` for a literal hyphen. A pattern recognizes the
+identifier's spelling. It does not check whether the linked page exists.
+
+The HTML and LaTeX recipes load `filters/citation-forms.lua`. Other Pandoc
+callers can pass `--lua-filter="$HOME/.pandoc/filters/citation-forms.lua"`
+before citeproc. The filter preserves citation metadata and puts each link
+outside the citation so bibliography links can coexist with tag links.
+Live consumers that cannot run Pandoc for every edit read the same JSON
+catalog. They look up the work in the document's bibliography and keep the
+authored key for diagnostics. A missing work is still an error.
+
 ## Pandoc
 
 The justfile is a module: a project imports it with `mod pandoc '~/.pandoc/justfile'` and
@@ -553,16 +575,13 @@ For LaTeX, PDF and Beamer output, a theorem div becomes its environment:
 | `::: {.theorem title="abcde" ref="thm:123"}` | `\begin{theorem}[abcde]\label{thm:123}` |
 | `::: {.theorem #thm:key title="abcde"}` | `\begin{theorem}[abcde]\label{thm:key}` |
 
-The title can hold math. The environments are `theorem`, `lemma`,
-`proposition`, `corollary`, `proof`, `remark`, `definition`, `example`,
-`conjecture`, `claim`, `observation`, `question`, `problem`, `assumption`,
-`warning`, `exercise`, `construction`, `notation` and `convention`. A proof
-div gets no label, also with an id. An id that ends in `:` (`#thm:`) gets
-no label. Markdown output keeps the div; other output adds the class
-`proofenv` for CSS.
+The title can hold math. [The authoring catalog](filters/authoring.json)
+lists the environments and aliases. Notes, proofs, sketches and solutions
+receive no theorem label. Markdown output keeps the div. Other non-TeX
+formats add the class `proofenv` for CSS.
 
-A label is wider than a reference. Each id that is not empty and does not
-end in `:` becomes a `\label` (`::: {.theorem #torelli}` gives
+A label is wider than a reference. For a referenceable environment, a
+nonempty id that does not end in `:` becomes a `\label` (`::: {.theorem #torelli}` gives
 `\label{torelli}`), but only a key of a theorem family becomes `\cref` from
 an `@` citation. zettlr-pandoc indexes only keys of a theorem family
 (`extract-references`), so a bare id is a LaTeX target that the editor does
@@ -570,14 +589,10 @@ not see: no navigation, completion or rename. A bare id is kept for old
 documents (zettlr-pandoc#5, item B22).
 
 A citation of a theorem-family key becomes a cleveref reference before the
-natbib or biblatex writer makes it `\autocite`. The families are `thm`,
-`lem`, `prop`, `cor`, `def`, `rmk`, `ex`, `conj`, `clm`, `obs`, `qst`,
-`prob`, `ass`, `warn`, `exr`, `cons`, `not` and `conv`; a key is
-`<family>:<text>`, with text that is not empty. This list is the same as
-`THEOREM_FAMILY_METADATA` of zettlr-pandoc
-(`source/common/util/pandoc-quick-reference.ts`) and the table of the
-Quarto book filter `~/research/writing/.book/_extensions/local/amsthm-refs`,
-which resolves the same citations in HTML. A change goes into all three.
+natbib or biblatex writer makes it `\autocite`. A key has a family prefix,
+a colon and a nonempty suffix. [Change the family in the catalog](AUTHORING-ARCHITECTURE.md#theorem-families-and-labels).
+The article and Quarto filters read it through `filters/authoring.lua`.
+Zettlr generates its family metadata from the same catalog.
 
 | Markdown | LaTeX |
 | --- | --- |
@@ -599,6 +614,12 @@ citation, set apart by a space. A cluster without a theorem-family key
 (`[@Ols04, Lem. 7.1]`) does not change. `\cref` needs cleveref, which
 `dzg-unified.sty` (the `research_draft`, `koma-article` and `ams-article`
 templates) and `research_paper.tex` load.
+
+### Reference extraction
+
+`extract-ref` runs `latexmk` and TeX4ht on the LaTeX source. Pandoc converts
+the result to Markdown under `knowledge/papers`. Keep the rendered SVGs
+with the paper.
 
 ### Copied code
 
@@ -2417,6 +2438,8 @@ Regenerate with `just readme-reference`.
 | `exercise` | `Exercise` |
 | `goal` | `Goal` |
 | `notation` | `Notation` |
+| `note` | `NB` |
+| `solution` | `Solution` |
 | `notations` | `Notations` |
 | `num` |  |
 | `numl` |  |
