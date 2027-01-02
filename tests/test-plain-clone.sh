@@ -1,20 +1,10 @@
 #!/usr/bin/env bash
-# A plain `git clone` gives the real files (issue #15).
-#
-# The research image, its CI jobs and the VMs clone this repository to
-# ~/.pandoc with git alone; they have no git-lfs. A file that the clone gives
-# as a Git LFS pointer is no figure: pdflatex stops on it, and
-# research/scripts/docs_figures.py refuses it. The test clones the committed
-# HEAD of this checkout with every LFS filter of the git configuration turned
-# off, and fails on each pointer file and on each figure PDF that is no PDF.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRATCH="$(mktemp -d -t pandoc-plain-clone-XXXXXXXX)"
-trap 'trash "$SCRATCH"' EXIT
+trap 'rm -rf --one-file-system -- "$SCRATCH"' EXIT
 
-# A clone as a host without git-lfs makes it: no global or system
-# configuration, so no lfs filter driver.
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
   git clone --quiet --no-local "$REPO" "$SCRATCH/pandoc"
 cd "$SCRATCH/pandoc"

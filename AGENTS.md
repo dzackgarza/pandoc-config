@@ -78,7 +78,6 @@ bin/                        # Scripts and Lua filters
 config/                     # Miscellaneous configuration
 tests/                      # Test suite
 bib/                        # Bibliography files
-archive/                    # Archived legacy files
 ```
 
 ## Usage
@@ -119,6 +118,10 @@ line in `just --list`. A recipe with a body in bash has the attribute
 `[script("bash")]`, not a shebang line. The justfile holds no comments; a
 reason for a recipe goes in this section.
 
+- Compilation tests write to a private temporary directory and remove it
+  on exit. `clean` removes the declared build directories and the generated
+  `global.bib` link. `clean-refs` removes TeX auxiliary files under
+  `references`. Both leave authored documents and PDFs in place.
 - **Environment variables are read when just parses the file.**
   `ZOTERO_GLOBAL_BIB` (default `~/zotero_global.bib`), `FIGURES_DIR`,
   `PANDOC_BIB_SOURCE`, `PANDOC_BUILD_DIR`, `PANDOC_CROSSREF` and
@@ -155,6 +158,9 @@ reason for a recipe goes in this section.
   the variable it is the `topLevelDivision` of the numbering of the template
   (`filters/authoring.json`): Pandoc can't see the document class inside a
   template, and `\section` in a class with chapters gives `0.1`.
+- With `PANDOC_UNDEFINED_REFERENCES=error` an unresolved reference stops
+  publication and leaves the PDF in the build directory. Set it to `warn`
+  to publish the PDF with a warning for each missing reference.
 - **`PANDOC_DEFAULTS`** is a list of Pandoc defaults files, separated by `:`,
   for the filters and the metadata that a caller adds to `compile-html` and
   the compile-pandoc family. Their filters run before those of the recipe:

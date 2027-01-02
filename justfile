@@ -10,18 +10,12 @@ PROJECT_BUILD_DIR := env_var_or_default("PANDOC_BUILD_DIR", BUILD_DIR_PANDOC)
 
 CROSSREF_MODE := env_var_or_default("PANDOC_CROSSREF", "crossref")
 
-# What a citation or a reference without a target does to a PDF: "error"
-# keeps the PDF in the build directory and fails, for a run that nobody
-# watches; "warn" names each one and writes the PDF, as latexmk and the LaTeX
-# editors do, for an author who asked for the PDF all the same.
 UNDEFINED_REFERENCES := env_var_or_default("PANDOC_UNDEFINED_REFERENCES", "error")
 
 PANDOC_WRITER := env_var_or_default("PANDOC_WRITER", "latex")
 
 TOP_LEVEL_DIVISION := env_var_or_default("PANDOC_TOP_LEVEL_DIVISION", "")
 
-# Pandoc defaults files of the caller, separated by ":". Their filters run
-# before those of the recipe.
 CALLER_DEFAULTS := env_var_or_default("PANDOC_DEFAULTS", "")
 
 export PANDOC_DIR := home_dir() / ".pandoc"
@@ -431,59 +425,32 @@ extract-ref dir file="main":
 [private]
 clean build_dir_pandoc=BUILD_DIR_PANDOC build_dir_tex=BUILD_DIR_TEX:
   set -euo pipefail
-  ROOT="{{invocation_directory()}}"
-  command -v trash >/dev/null 2>&1 || { echo "clean requires the trash command" >&2; exit 1; }
-
-  trash_if_present() {
-    local path="$1"
-    if [ -e "$path" ]; then
-      trash "$path"
-    fi
-  }
-
-  for path in \
-    "$ROOT/{{build_dir_pandoc}}" \
-    "$ROOT/{{build_dir_tex}}" \
-    "$ROOT/.build" \
-    "$ROOT/.build_test_templates" \
-    "$ROOT/global.bib"; do
-    trash_if_present "$path"
+  root=$(realpath -- {{quote(invocation_directory())}})
+  for name in {{quote(build_dir_pandoc)}} {{quote(build_dir_tex)}} .build_test_templates; do
+    dir="$root/$name"
+    [[ -d "$dir" ]] || continue
+    [[ "$root" != / && "$dir" == "$(realpath -- "$dir")" && ! -e "$dir/.git" ]] || exit 1
+    case "$name" in
+      .build_pandoc|.build_tex|.build_test_templates)
+        rm -rf --one-file-system -- "$dir" ;;
+      *)
+        find "$dir" -maxdepth 1 -type f \( -name '*.aux' -o -name '*.fdb_latexmk' \
+          -o -name '*.fls' -o -name '*.bcf' -o -name '*.blg' -o -name '*.run.xml' \
+          -o -name '*.toc' \) -delete ;;
+    esac
   done
+  if [[ -L "$root/global.bib" ]]; then unlink "$root/global.bib"; fi
 
-  while IFS= read -r -d '' path; do
-    trash_if_present "$path"
-  done < <(find "$ROOT" -maxdepth 1 -type f \( \
-    -name "*.pdf" -o -name "*.aux" -o -name "*.log" -o -name "*.fls" \
-    -o -name "*.fdb_latexmk" -o -name "*.bbl" -o -name "*.bcf" \
-    -o -name "*.blg" -o -name "*.run.xml" -o -name "*.out" \
-    -o -name "*.toc" -o -name "*SAVE-ERROR" \) -print0)
-
-  for directory in "$ROOT/tests" "$ROOT/templates"; do
-    if [ -d "$directory" ]; then
-      while IFS= read -r -d '' path; do
-        trash_if_present "$path"
-      done < <(find "$directory" -type f \( \
-        -name "*.pdf" -o -name "*.aux" -o -name "*.log" \
-        -o -name "*.fls" -o -name "*.fdb_latexmk" \
-        -o -name "*.synctex.gz" -o -name "*.bcf" -o -name "*.run.xml" \
-        -o -name "*.out" -o -name "*.toc" \) -print0)
-    fi
-  done
-
-[doc("Clean all build artifacts from reference directories")]
+[doc("Clean TeX auxiliary files from reference directories")]
 [script("bash")]
 [private]
 clean-refs:
   set -euo pipefail
-  ROOT="{{invocation_directory()}}"
-  command -v trash >/dev/null 2>&1 || { echo "clean-refs requires the trash command" >&2; exit 1; }
-  if [ -d "$ROOT/references" ]; then
-    while IFS= read -r -d '' path; do
-      trash "$path"
-    done < <(find "$ROOT/references" -type f ! \( \
-      -name "*.tex" -o -name "*.sty" -o -name "*.cls" -o -name "*.bib" \
-      -o -name "*.bbl" -o -name "*.png" -o -name "*.jpg" \
-      -o -name "tex4ht.cfg" \) -print0)
+  root={{quote(invocation_directory())}}/references
+  if [[ -d "$root" && ! -L "$root" ]]; then
+    find "$root" -xdev -type f \( -name '*.aux' -o -name '*.fdb_latexmk' \
+      -o -name '*.fls' -o -name '*.bcf' -o -name '*.blg' -o -name '*.run.xml' \
+      -o -name '*.toc' \) -delete
   fi
 
 [doc("Test macro compilation")]
@@ -493,13 +460,10 @@ _test-macros:
   PANDOC_DIR="{{source_directory()}}"
   export TEXINPUTS=".:$PANDOC_DIR/styles//:$PANDOC_DIR/styles/macros//:$PANDOC_DIR/styles/preambles//:$PANDOC_DIR/config//:"
   cd "$PANDOC_DIR/tests"
-  pdflatex -interaction=nonstopmode -halt-on-error test-latex-macros.tex
-  if [ -f test-latex-macros.pdf ]; then
-    echo "✅ LaTeX test compiled: test-latex-macros.pdf ($(du -h test-latex-macros.pdf | cut -f1))"
-  else
-    echo "❌ Compilation failed - no PDF produced"
-    exit 1
-  fi
+  build=$(mktemp -d)
+  trap 'rm -rf --one-file-system -- "$build"' EXIT
+  pdflatex -output-directory="$build" -interaction=nonstopmode -halt-on-error test-latex-macros.tex
+  test -s "$build/test-latex-macros.pdf"
 
 [doc("Test TikZ macros (nodes, edges, diagrams, utilities)")]
 [script("bash")]
@@ -509,19 +473,11 @@ _test-tikz:
   export TEXINPUTS=".:$PANDOC_DIR/styles//:$PANDOC_DIR/styles/macros//:$PANDOC_DIR/styles/preambles//:$PANDOC_DIR/config//:$PANDOC_DIR/figures//:"
   OBJECTS=$(cd "$PANDOC_DIR/figures/objects" && find . -name "*.tikz" | sed "s|^\./||; s|\.tikz$||" | sort | paste -sd,)
   cd "$PANDOC_DIR/tests"
-  pdflatex -interaction=nonstopmode -jobname=test-tikz-macros "\\def\\dzgobjects{$OBJECTS}\\input{test-tikz-macros.tex}" 2>&1 | tee /tmp/tikz-test.log
-  if grep -q '^!' /tmp/tikz-test.log; then
-    echo "❌ Errors found:"
-    grep '^!' /tmp/tikz-test.log
-    rm -f test-tikz-macros.pdf
-    exit 1
-  fi
-  if [ -f test-tikz-macros.pdf ]; then
-    echo "✅ TikZ test compiled: test-tikz-macros.pdf ($(du -h test-tikz-macros.pdf | cut -f1))"
-  else
-    echo "❌ Compilation failed - no PDF produced"
-    exit 1
-  fi
+  build=$(mktemp -d)
+  trap 'rm -rf --one-file-system -- "$build"' EXIT
+  pdflatex -output-directory="$build" -interaction=nonstopmode -halt-on-error -jobname=test-tikz-macros \
+    "\\def\\dzgobjects{$OBJECTS}\\input{test-tikz-macros.tex}"
+  test -s "$build/test-tikz-macros.pdf"
 
 [doc("Test the poset layout: draw the fixtures of tests/fixtures/posets with every grading")]
 [script("bash")]
@@ -530,9 +486,10 @@ _test-posets:
   PANDOC_DIR="{{source_directory()}}"
   export TEXINPUTS=".:$PANDOC_DIR/styles//:$PANDOC_DIR/figures//:"
   cd "$PANDOC_DIR/tests"
-  lualatex --shell-escape -interaction=nonstopmode -halt-on-error test-posets.tex > /tmp/posets-test.log 2>&1 \
-    || { grep -A4 '^!\|dzg-poset.lua:[0-9]*:' test-posets.log; exit 1; }
-  echo "✅ Poset test compiled: test-posets.pdf"
+  build=$(mktemp -d)
+  trap 'rm -rf --one-file-system -- "$build"' EXIT
+  lualatex --shell-escape -output-directory="$build" -interaction=nonstopmode -halt-on-error test-posets.tex
+  test -s "$build/test-posets.pdf"
 
 [doc("Cut the next semantic release of main: version from the conventional commits (git-cliff), CHANGELOG.md, an annotated tag, a GitHub release")]
 [script("bash")]
@@ -684,16 +641,15 @@ generate-math-macros-legacy: generate-math-macros
 _test-templates clean="true":
   set -euo pipefail
   PANDOC_DIR="{{source_directory()}}"
-  BUILD_DIR="$PANDOC_DIR/.build_test_templates"
+  build=$(mktemp -d)
+  trap 'rm -rf --one-file-system -- "$build"' EXIT
   export TEXINPUTS=".:$PANDOC_DIR/styles//:$PANDOC_DIR/styles/macros//:$PANDOC_DIR/styles/preambles//:$HOME/.pandoc/config//:"
 
-  rm -rf "$BUILD_DIR"
-  mkdir -p "$BUILD_DIR"
-
+  if [[ {{quote(clean)}} != true ]]; then mkdir -p "$PANDOC_DIR/.build_test_templates"; fi
   for template in homework_template.tex MakeMeAQual_template.tex; do
     echo "Testing $template..."
 
-    TEMP_DIR="$BUILD_DIR/.tmp_${template%.tex}"
+    TEMP_DIR="$build/.tmp_${template%.tex}"
     mkdir -p "$TEMP_DIR"
 
     cp "$PANDOC_DIR/templates/$template" "$TEMP_DIR/"
@@ -701,7 +657,7 @@ _test-templates clean="true":
     latexmk -pdf -interaction=nonstopmode -gg "$template" >/dev/null 2>&1 || true
 
     if [ -f "${template%.tex}.pdf" ]; then
-      cp "${template%.tex}.pdf" "$BUILD_DIR/"
+      if [[ {{quote(clean)}} != true ]]; then cp "${template%.tex}.pdf" "$PANDOC_DIR/.build_test_templates/"; fi
       echo "  ✅ $template"
     else
       echo "  ❌ $template failed"
@@ -713,18 +669,12 @@ _test-templates clean="true":
   echo "✅ All standalone templates compiled successfully"
   echo "Note: Pandoc templates (pandoc_problem_template.tex, research_draft.tex) need Pandoc processing"
 
-  if [ "{{clean}}" = "true" ]; then
-    rm -rf "$BUILD_DIR"
-  else
-    echo "Build artifacts kept in: $BUILD_DIR"
-  fi
-
+[script("bash")]
 [private]
 _ci-setup:
-  #!/usr/bin/env bash
   set -euo pipefail
   sudo apt-get update
-  sudo apt-get install -y pdf2svg librsvg2-bin poppler-utils trash-cli graphviz parallel
+  sudo apt-get install -y pdf2svg librsvg2-bin poppler-utils graphviz parallel
   dot -V
   if ! [[ "$HOME/.pandoc" -ef "{{source_directory()}}" ]]; then
     ln -sT "{{source_directory()}}" "$HOME/.pandoc"

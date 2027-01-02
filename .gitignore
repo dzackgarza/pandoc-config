@@ -30,3 +30,10 @@ plans/*.png
 # Dependencies resolve to their latest versions; lock files stay local
 bun.lock
 uv.lock
+
+/.specify/.workflow-install.lock
+/.specify/integrations/.cache/
+/.specify/workflows/bindings.json
+/.specify/workflows/lanes.json
+/.specify/workflows/owner-sdd/workflow.yml
+/.build_test_templates/

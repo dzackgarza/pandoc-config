@@ -320,8 +320,6 @@ Is it domain-specific? → categories.tex, spectral.tex, or tikz.tex
 - `tikz_macros.tex` + `tikzmacros.tex` → `tikz.tex`
 - `environments.tex` → `environments.tex` (preserved as-is)
 
-**Legacy files archived to:** `archive/legacy-macros-2025-01-09/`
-
 ## Usage
 
 ### In LaTeX/Pandoc Documents

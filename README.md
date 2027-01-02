@@ -483,7 +483,7 @@ just pandoc::preview notes.md pdf research_draft.tex
 | `generate-math-macros` | the MathJax macro files |
 | `readme-reference` | the generated reference below |
 | `download-arxiv`, `extract-ref`, `test-references`, `clean-refs` | fetch arXiv sources and extract references to markdown |
-| `clean` | remove build artifacts |
+| `clean` | remove the project’s build outputs and generated bibliography link |
 | `test` | the full test suite |
 
 The PDF recipes use the `latex` writer by default.
